@@ -1,147 +1,122 @@
 # MonsterBit
 
-MonsterBit is an original, browser-based monster-collecting RPG starter built with Vite, Phaser 3, and Supabase.
+An original, browser-based monster-collecting RPG built with **Vite + Phaser 3**, with a
+Supabase/Cloudflare deployment path. Explore tile-based regions, battle with a real
+turn-based engine, capture Bitbeasts with crystal-tech orbs, evolve them, and fill the
+MonsterDex.
 
-## Included in this starter
+Everything — sprites, tilesets, music, sound effects and creature data — is generated or
+authored in this repository. No third-party game assets are used.
 
-- Required email/password account flow using Supabase Auth.
-- Profile creation through a database trigger.
-- Top-down Phaser world with keyboard movement.
-- Practice battle modal with a basic turn-based move loop.
-- Starter MonsterDex interface.
-- Initial PostgreSQL schema and Row Level Security policies.
-- Cloudflare Pages configuration.
-
-## Not included yet
-
-This is a runnable foundation, not a finished MMORPG. The practice battle is client-side and does not grant rewards. Creature capture, persistent party management, authoritative battles, live multiplayer movement, trading, chat, quests, and gyms still need implementation. Do not advertise these as live features until they are built and tested.
-
-## Requirements
-
-- Node.js 20 or newer
-- npm
-- A Supabase project
-- A GitHub account
-- A Cloudflare account for deployment
-
-## 1. Install dependencies
+## Quick start
 
 ```bash
 npm install
+npm run dev      # http://localhost:5173
+npm test         # logic test suite (no framework required)
+npm run build    # production build in dist/
 ```
 
-## 2. Configure Supabase
+No environment variables are required to play. Saves are stored in `localStorage` and can
+be exported/imported as JSON from **Options → Export save**.
 
-1. Create a project at https://supabase.com/dashboard.
-2. Open Project Settings → API.
-3. Copy the Project URL and publishable/anon key.
-4. Copy `.env.example` to `.env`.
-5. Set:
+## Controls
 
-```env
-VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
-VITE_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | WASD / arrow keys | on-screen D-pad |
+| Run | Shift | RUN button |
+| Interact / advance dialogue | E, Space, Enter | A button |
+| Menus | HUD buttons / MENU | HUD buttons / MENU |
+
+## What is actually implemented
+
+- **World** — 11 hand-configured regions (Celestia City, Verdantia Meadows, Mystic Forest,
+  Frostpeak Range, Ember Volcano, Techno Harbor, Toxic Swamp, Sandy Expanse, Crystal Cave,
+  Ancient Ruins, Skyward Tower) built from a deterministic tile-map generator with
+  connectivity guarantees, collision, NPCs, chests, gates with key requirements and
+  step-based wild encounters.
+- **Battle engine** — speed/priority turn order, physical vs special split, STAB,
+  15-element effectiveness chart with immunities, critical hits, status conditions
+  (burn/poison/paralyze/freeze/sleep), stat stages, abilities, multi-hit/recoil/drain moves,
+  PP, EXP and level-ups, switching, items, fleeing, capture and trainer battles.
+- **Capture** — 8 original capture devices with distinct visuals, ball multipliers,
+  situational bonuses, status bonuses and rarity-based difficulty.
+- **Roster** — **67 original species**, each with unique stats, typing, ability, learnset,
+  evolution line (where applicable), capture rate, habitat, MonsterDex entry and backstory,
+  plus a procedurally-generated sprite with its own silhouette (no recolours).
+- **Progression** — levels, EXP curve, move learning, evolution (level and evolution-stone),
+  trainer level/XP, money, inventory stacking, shops, quests, achievements.
+- **UI** — title, new game, world HUD, MonsterDex (search/filter/sort/detail), party and
+  storage, bag, shop, quest journal, world map, options, achievements, trainer profile,
+  save/load, evolution sequence, dialogue boxes, battle screen.
+- **Audio** — Web Audio chiptune sequencer with seven themes and synthesised sound effects,
+  with music/SFX toggles and volume control. Starts only after a user gesture.
+- **Mobile** — responsive layout, touch D-pad/action buttons, tested at a 390 px viewport.
+
+## What is **not** implemented yet
+
+Be aware of these gaps before treating this as a finished commercial release:
+
+- **67 of the 1,024 planned species.** The remaining roster is content work, not a code gap.
+  The species table is data-driven, so new entries need no engine changes.
+- **The client is authoritative for battles and captures.** The battle/capture/EXP/currency
+  rules are in pure, UI-free modules (`src/game/systems/*`) that can be moved into a
+  Cloudflare Worker unchanged, but **no server endpoints are deployed**, so a determined
+  player can edit localStorage. `supabase/migrations/002_gameplay_schema.sql` defines the
+  tables and RLS for that phase.
+- **No cloud saves, trading, multiplayer battles or leaderboards.** The unused Supabase
+  project tables exist; no feature claims them as working.
+- **67 sprites are procedurally rendered**, not hand-pixelled per species. The generator
+  supports ten body archetypes and ~40 trait decorations; hand-drawn art can replace any
+  species by swapping the texture source.
+- **No automated browser tests.** Browser checks were manual (see `DEVELOPMENT_PROGRESS.md`).
+
+## Project layout
+
+```
+index.html                  app shell markup
+src/main.js                 screen flow, world handlers, dialogue, encounters
+src/styles.css              pixel-art UI system
+src/game/
+  data/                     types, moves, abilities, species, items, regions, quests
+  systems/                  rng, stats, damage, capture, battle, mapgen  (pure logic)
+  render/                   pixel grid, creature/tile sprite generation, icons, audio
+  scenes/WorldScene.js      Phaser overworld (tiles, NPCs, gates, encounters)
+  state/                    game state rules + localStorage saves
+  engine.js                 Phaser bootstrap
+src/ui/
+  battle.js                 battle presentation over systems/battle.js
+  menus.js                  dex, party, bag, shop, quests, map, options, save
+src/services/               optional Supabase auth client
+supabase/migrations/        database schema and RLS policies
+scripts/test.mjs            26 logic checks (run with npm test)
 ```
 
-The publishable/anon key is intended for browser use with RLS enabled. Never use a service-role key in frontend code or commit secrets to GitHub.
+## Optional: Supabase accounts
 
-## 3. Create database tables
+Copy `.env.example` to `.env` and fill in your project URL and **anon/publishable** key,
+then run both SQL migrations in the Supabase SQL editor. Never put a service-role key in
+the frontend or commit `.env`.
 
-Open Supabase → SQL Editor. Paste and run `supabase/migrations/001_initial_schema.sql`.
+The current build uses Supabase only for optional trainer sign-in. The game does not depend
+on it and works fully offline.
 
-The migration creates profiles, starter monster catalog, player-owned creature and inventory tables, locations, quests, and baseline RLS. The profile trigger creates a trainer profile when an Auth user is registered.
+## Deployment
 
-In Supabase Authentication settings, configure your site's allowed redirect URLs. For local development, add `http://localhost:5173/**`. For production, add your Cloudflare Pages domain.
-
-For easiest local testing, you may temporarily disable email confirmation in Supabase Auth settings. For a public release, keep email confirmation enabled and configure SMTP/email templates.
-
-## 4. Run locally
-
-```bash
-npm run dev
-```
-
-Open the local URL printed by Vite, normally http://localhost:5173.
-
-Create an account, then log in. Move with WASD or arrow keys. Walk up to the guide on the path to open the practice battle. The MonsterDex tab shows the starter catalog.
-
-If the app says setup is required, check `.env` and restart the dev server after changing it.
-
-## 5. Build for production
+The build is a static site in `dist/`:
 
 ```bash
 npm run build
-npm run preview
+npx wrangler pages deploy dist
 ```
 
-Vite outputs the static site to `dist/`.
+Set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in the Pages project only if you want
+the optional account panel. `wrangler.toml` already points at `./dist`.
 
-## 6. Publish to GitHub
+## Testing
 
-Create an empty GitHub repository named `monsterbit`, then run:
-
-```bash
-git init
-git add .
-git commit -m "Initial MonsterBit starter"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/monsterbit.git
-git push -u origin main
-```
-
-Do not commit `.env`. The `.gitignore` already excludes it.
-
-## 7. Deploy to Cloudflare Pages
-
-Recommended: connect the GitHub repository in Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git.
-
-Use:
-- Framework preset: Vite
-- Build command: `npm run build`
-- Build output directory: `dist`
-
-In Cloudflare Pages → Settings → Environment variables, add:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-
-Add them for both Production and Preview environments, then redeploy.
-
-Alternative with Wrangler:
-
-```bash
-npx wrangler login
-npm run deploy
-```
-
-Set the Vite environment variables before building. For a public repo, use Cloudflare's dashboard variables and never commit secrets.
-
-## 8. Mobile controls
-
-The starter world currently supports keyboard input. Add an on-screen virtual joystick / directional pad before treating mobile gameplay as complete.
-
-## Architecture decisions
-
-- Phaser owns the real-time world canvas and scene lifecycle.
-- Vite bundles the browser application.
-- Supabase Auth handles identity.
-- PostgreSQL stores persistent game state.
-- RLS limits player-owned row access.
-- Cloudflare Pages hosts the static client.
-- Cloudflare Workers should become the trusted game API for capture, battle resolution, rewards, currency, and trades.
-
-## Security and multiplayer implementation notes
-
-Never let the browser decide trusted rewards or write directly to protected game state. Add server-side functions and strict validation before introducing capture, XP, currency, trading, or battle rewards. For real-time multiplayer movement, use an authoritative room service (for example, Cloudflare Durable Objects) or a carefully validated realtime design. Supabase Realtime presence is suitable for presence/chat prototypes, but it is not by itself an authoritative game simulation.
-
-Before launch, add rate limits, abuse reporting/moderation, account recovery, backups, monitoring, privacy policy, and age-appropriate community safeguards.
-
-## Suggested next development milestones
-
-1. Add generated or commissioned original character sprites and a real tiled map.
-2. Add mobile movement controls and collision layers.
-3. Build the creature ownership / party APIs on the trusted server.
-4. Implement a server-authoritative battle engine.
-5. Add encounter tables and capture flow.
-6. Add multiplayer presence and safe chat.
-7. Add atomic trading and audit logs.
-8. Add story, regions, gyms, quests, and progression.
+`npm test` runs the pure-logic suite: type chart validity, every species entry, region
+encounter data, map connectivity, stat/EXP curves, damage and immunity, status rules,
+capture probability, full battle turns, inventory and money guards, quest reward
+idempotency, evolution and save round-tripping.
