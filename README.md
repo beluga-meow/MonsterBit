@@ -111,6 +111,12 @@ npm run build
 npx wrangler pages deploy dist
 ```
 
+**The repository root is source code, not a website.** Serving `main` directly (GitHub
+Pages' default branch deployment, for example) returns the raw `index.html`, whose module
+imports and CSS are Vite-only, so the page renders as unstyled text with no game. Deploy
+`dist/` instead: `.github/workflows/pages.yml` builds, tests and publishes it, and needs
+**Settings → Pages → Source: GitHub Actions** selected once.
+
 Set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in the Pages project only if you want
 the optional account panel. `wrangler.toml` already points at `./dist`.
 

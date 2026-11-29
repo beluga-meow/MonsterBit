@@ -6,6 +6,9 @@ import { defineConfig } from 'vite';
  * VITE_ALLOWED_HOST instead of allowlisting an entire domain.
  */
 export default defineConfig({
+  // Relative asset URLs so the same build works at a domain root (Cloudflare)
+  // and under a project subpath (beluga-meow.github.io/MonsterBit/).
+  base: './',
   server: {
     host: '0.0.0.0',
     allowedHosts: process.env.VITE_ALLOWED_HOST
