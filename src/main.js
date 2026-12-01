@@ -23,6 +23,9 @@ import {
 } from './ui/menus.js';
 import { supabase, isConfigured } from './services/supabase.js';
 import { signIn, signUp, getProfile, saveProfile } from './services/auth.js';
+import {
+  CLOUD_ENABLED, cloudAvailable, cloudBattleStart, cloudPlayerId, cloudSave,
+} from './services/api.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -63,8 +66,16 @@ function refreshHud() {
   $('hud-region').textContent = getRegion(state.region).name;
 }
 
+let cloudSaveTimer = null;
 function save() {
-  if (state) saveGame(state);
+  if (!state) return;
+  saveGame(state);
+  // Best-effort snapshot sync. The server validates it and never takes money,
+  // EXP or inventory from it; offline play is unaffected when this fails.
+  if (CLOUD_ENABLED && cloudPlayerId()) {
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => { cloudSave(state).catch(() => {}); }, 2500);
+  }
 }
 
 /* --------------------------------------------------------------- dialogue */
@@ -156,18 +167,41 @@ function makeFoeUnits(team, rngSeed = Date.now()) {
   });
 }
 
-function startWildBattle(speciesId, level) {
-  const species = getSpecies(speciesId);
-  if (!species) return;
-  markSeen(state, speciesId);
-  battleUI.setReturnMusic(currentRegion.music);
-  const started = battleUI.start({
-    foeUnits: makeFoeUnits([{ species: speciesId, level }]),
-    isWild: true,
-    trainerName: 'Wild Bitbeast',
-    money: 0,
-  });
-  if (!started) return;
+let startingBattle = false;
+
+async function startWildBattle(speciesId, level) {
+  if (startingBattle) return;
+  startingBattle = true;
+  try {
+    // Online: the Worker rolls the encounter and owns the battle. Any failure
+    // falls through to the identical local engine so the game never blocks.
+    if (CLOUD_ENABLED && await cloudAvailable()) {
+      try {
+        const localStarter = state.party[0]?.speciesId;
+        const serverBattle = await cloudBattleStart({
+          regionId: state.region,
+          starterId: STARTERS.includes(localStarter) ? localStarter : 'MB001',
+        });
+        battleUI.setReturnMusic(currentRegion.music);
+        if (battleUI.start({ serverBattle, isWild: true })) return;
+      } catch {
+        /* offline, unbound or rejected: play locally */
+      }
+    }
+
+    const species = getSpecies(speciesId);
+    if (!species) return;
+    markSeen(state, speciesId);
+    battleUI.setReturnMusic(currentRegion.music);
+    battleUI.start({
+      foeUnits: makeFoeUnits([{ species: speciesId, level }]),
+      isWild: true,
+      trainerName: 'Wild Bitbeast',
+      money: 0,
+    });
+  } finally {
+    startingBattle = false;
+  }
 }
 
 function startTrainerBattle(name, team, money, questTarget = null) {
@@ -602,7 +636,14 @@ function boot() {
     get state() { return state; },
     get game() { return game; },
     toast,
+    cloud: { enabled: CLOUD_ENABLED, available: null, playerId: null },
   };
+  // Wild battles and captures are server-authoritative when this API answers;
+  // offline play is unchanged when it does not.
+  cloudAvailable().then((available) => {
+    window.__MONSTERBIT__.cloud.available = available;
+    window.__MONSTERBIT__.cloud.playerId = cloudPlayerId();
+  });
 }
 
 boot();

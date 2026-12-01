@@ -11,6 +11,11 @@ export default defineConfig({
   base: './',
   server: {
     host: '0.0.0.0',
+    // Optional Cloudflare API Worker (`npm run dev:api` on :8787). When it is
+    // not running the game detects the failure and uses local rules.
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+    },
     allowedHosts: process.env.VITE_ALLOWED_HOST
       ? process.env.VITE_ALLOWED_HOST.split(',').map((host) => host.trim()).filter(Boolean)
       : undefined,

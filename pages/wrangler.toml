@@ -1,0 +1,19 @@
+# Cloudflare Pages project config (run from this directory).
+#
+#   npm run build
+#   npx wrangler pages deploy ../dist --cwd pages
+#
+# Pages Functions live in pages/functions/. The proxy at
+# pages/functions/api/[[path]].js forwards /api/* to the monsterbit-api Worker
+# through the MONSTERBIT_API service binding, so the browser only ever talks to
+# the Pages origin and there is no CORS surface.
+name = "monsterbit"
+compatibility_date = "2025-06-01"
+
+[[services]]
+binding = "MONSTERBIT_API"
+service = "monsterbit-api"
+
+# Preview Pages deployments should bind to the isolated preview Worker. Set
+# `service = "monsterbit-api-preview"` in the preview branch build, or configure
+# the binding under Pages -> Settings -> Functions -> Service bindings.

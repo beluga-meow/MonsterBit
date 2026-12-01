@@ -130,7 +130,7 @@ export class Battle {
     }
 
     if (action.type === 'capture') {
-      this.attemptCapture(action.ballId);
+      this.attemptCapture(action.ballId, action.outcome);
       if (!this.caughtUnit && !this.over) this.opponentTurn(foeAction);
       this.finishTurn();
       return this.events;
@@ -437,7 +437,13 @@ export class Battle {
     return false;
   }
 
-  attemptCapture(ballId) {
+  /**
+   * @param {string} ballId
+   * @param {object} [outcome] server-decided {chance, caught, shakes}. When the
+   *   Cloudflare API answers it is the authority; without it the local roll
+   *   below keeps the game playable offline.
+   */
+  attemptCapture(ballId, outcome = null) {
     if (!this.isWild) { this.message("You can't capture another trainer's partner!"); return false; }
     const item = getItem(ballId);
     if (!item || item.kind !== 'capture') { this.message('That is not a capture device.'); return false; }
@@ -446,8 +452,13 @@ export class Battle {
       this.inventory[ballId] -= 1;
     }
     this.message(`You threw a ${item.name}!`);
-    const chance = captureChance(this.foe, { ballId, turn: this.turn });
-    const { caught, shakes } = shakeCount(chance, this.rng);
+    const serverRoll = outcome && Number.isFinite(outcome.chance) && typeof outcome.caught === 'boolean'
+      ? outcome
+      : null;
+    const chance = serverRoll ? serverRoll.chance : captureChance(this.foe, { ballId, turn: this.turn });
+    const { caught, shakes } = serverRoll
+      ? { caught: serverRoll.caught, shakes: Math.max(0, Math.min(4, serverRoll.shakes ?? (serverRoll.caught ? 4 : 0))) }
+      : shakeCount(chance, this.rng);
     this.emit({ t: 'capture_attempt', ball: ballId, chance, shakes, caught });
     for (let i = 0; i < shakes; i++) this.emit({ t: 'capture_shake', count: i + 1 });
     if (caught) {

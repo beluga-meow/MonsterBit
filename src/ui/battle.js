@@ -5,6 +5,7 @@
  */
 import { Battle } from '../game/systems/battle.js';
 import { createRng } from '../game/systems/rng.js';
+import { hydrateBattle } from '../game/battleSnapshot.js';
 import { getMove } from '../game/data/moves.js';
 import { getItem } from '../game/data/items.js';
 import { TYPE_META } from '../game/data/types.js';
@@ -17,6 +18,7 @@ import {
   toBattleUnit, fromBattleUnit, markSeen, markCaught, addToParty, createOwned,
   addMoney, healParty, advanceQuests,
 } from '../game/state/gameState.js';
+import { cloudBattleTurn, cloudBattleFinish } from '../services/api.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -26,6 +28,7 @@ export class BattleUI {
     this.onFinish = onFinish;
     this.onToast = onToast || (() => {});
     this.battle = null;
+    this.server = null;
     this.awaiting = 'busy';
     this.root = document.getElementById('battle');
     this.logEl = document.getElementById('battle-log-text');
@@ -79,7 +82,31 @@ export class BattleUI {
 
   /* ------------------------------------------------------------- lifecycle */
 
-  start({ foeUnits, isWild, trainerName, trainerSprite, money = 0, canFlee = true, quest = null }) {
+  start({ foeUnits = [], isWild, trainerName, trainerSprite, money = 0, canFlee = true, quest = null, serverBattle = null }) {
+    this.server = null;
+    this.result = null;
+    this.caughtInfo = null;
+
+    // Server-authoritative wild battle: render the snapshot the Worker owns.
+    if (serverBattle?.snapshot) {
+      this.battle = hydrateBattle(serverBattle.snapshot, 1);
+      this.server = { battleId: serverBattle.battleId, turn: serverBattle.turn ?? 1 };
+      this.rewardMoney = 0;
+      this.isWild = Boolean(serverBattle.isWild);
+      this.quest = quest;
+      this.canFlee = this.isWild;
+      for (const unit of this.battle.foeTeam) markSeen(this.state, unit.speciesId);
+      this.root.classList.remove('hidden');
+      this.root.dataset.wild = String(this.isWild);
+      this.renderAll();
+      this.showActions();
+      audio.playMusic('battle');
+      this.setLog(this.isWild
+        ? `A wild ${this.battle.foe.name} appeared!`
+        : `${trainerName} challenges you!`);
+      return true;
+    }
+
     const rng = createRng((Date.now() ^ (this.state.playtime * 97)) >>> 0);
     const playerTeam = this.state.party.map((unit) => toBattleUnit(unit, rng));
     if (!playerTeam.some((u) => !u.fainted)) {
@@ -116,6 +143,7 @@ export class BattleUI {
   async finish() {
     this.root.classList.add('hidden');
     this.battle = null;
+    this.server = null;
     audio.playMusic(this.lastMusic || 'field');
     await this.onFinish?.({
       result: this.result,
@@ -238,8 +266,43 @@ export class BattleUI {
     this.awaiting = 'busy';
     this.actionsEl.classList.add('hidden');
     this.submenuEl.classList.add('hidden');
+    if (this.server) {
+      this.submitServer(action);
+      return;
+    }
     const events = this.battle.act(action);
     this.playEvents(events).then(() => this.afterTurn());
+  }
+
+  /**
+   * Online path: the Worker decides the turn. A server response of any kind is
+   * final, even an error; only a network failure asks the player to retry.
+   */
+  async submitServer(action) {
+    const payload = action.type === 'move'
+      ? { type: 'move', index: action.index }
+      : action.type === 'switch'
+        ? { type: 'switch', index: action.index }
+        : action.type === 'item'
+          ? { type: 'item', itemId: action.itemId, targetIndex: action.targetIndex ?? this.battle.activePlayer }
+          : action.type === 'capture'
+            ? { type: 'capture', ballId: action.ballId }
+            : { type: 'run' };
+    try {
+      const result = await cloudBattleTurn(this.server.battleId, this.server.turn, payload);
+      this.server.turn = result.turn;
+      this.battle = hydrateBattle(result.snapshot, 1);
+      this.result = result.result || null;
+      await this.playEvents(result.events);
+      await this.afterTurn();
+    } catch (error) {
+      if (error?.status) {
+        this.setLog(error.message || 'The server rejected that action.');
+      } else {
+        this.setLog('Connection lost — try that action again.');
+      }
+      this.showActions();
+    }
   }
 
   async afterTurn() {
@@ -247,7 +310,7 @@ export class BattleUI {
     this.renderAll();
     if (this.battle.over) {
       await sleep(400);
-      this.endBattle();
+      await this.endBattle();
       return;
     }
     if (this.battle.needsSwitch) {
@@ -356,9 +419,16 @@ export class BattleUI {
 
   /* ------------------------------------------------------------- aftermath */
 
-  endBattle() {
+  async endBattle() {
     if (!this.battle) return;
     const result = this.result || this.battle.result;
+    // Close the authoritative battle exactly once; rewards are gated server-side.
+    if (this.server) {
+      await cloudBattleFinish(this.server.battleId, {
+        idempotencyKey: `finish_${this.server.battleId}`,
+      }).catch(() => {});
+      this.server = null;
+    }
     for (const unit of this.battle.playerTeam) fromBattleUnit(this.state, unit);
 
     if (result === 'caught' && this.battle.caughtUnit) {

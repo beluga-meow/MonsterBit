@@ -1,7 +1,9 @@
 # MonsterBit — Development Progress
 
-Last updated: 2026-11-29
-Status: **playable vertical slice with real systems**, not a finished 1,024-species release.
+Last updated: 2026-11-30
+Status: **playable game with a server-authoritative Cloudflare backend**, not a finished
+1,024-species release. Game rules are shared; online wild battles/captures/rewards are decided
+by the Worker and stored in D1, with the identical local engine as the offline fallback.
 
 ---
 
@@ -138,106 +140,143 @@ damage → battle → capture). 3. Species/region/item content. 4. Procedural pi
 
 ---
 
-## 3. Known issues / limitations
+## 2b. Cloudflare backend — complete v2 (2026-11-30)
 
-1. **Client-authoritative play.** Battles, captures and rewards run in the browser. The logic is
-   isolated in pure modules so it can be replayed server-side, but no Worker endpoint exists
-   yet, so a player can modify localStorage. This is the single biggest remaining gap.
-2. **Roster is 67/1,024 (6.5%).** Reality, not a target claim. No species is duplicated.
-3. **Sprites are generated, not hand-drawn.** Silhouettes are distinct per archetype/trait
-   combination, but a third-stage quadruped can read similarly to another quadruped.
-4. **Balance is first-pass.** Damage, EXP and capture curves pass tests but have not been tuned
-   against long play sessions.
-5. **No multiplayer/trading/leaderboards.** Schema space is reserved; nothing is claimed live.
-6. **No cloud saves.** Optional Supabase sign-in only identifies a trainer.
-7. **iOS Safari not tested on real hardware.** Only desktop Chromium and a 390×844 viewport were
-   exercised; audio unlock on older iOS may need an extra gesture.
-8. **Chunk size warning** from bundling all of Phaser (~1.9 MB pre-gzip, 465 kB gzipped). Fine for
-   now; a lazy-loaded Phaser chunk would cut the initial payload.
-9. **Sprite-art cache** holds every species viewed in the MonsterDex for the session; with 1,024
-   species this should become an LRU.
+The slice-1 Worker was replaced by the full backend. Game rules are imported **unchanged**
+from `src/game/systems/*`; the Worker never re-implements damage, capture, stats or EXP.
 
----
+### Schema and seed
 
-## 4. Testing results
+- [x] `migrations/0001_init.sql` — `players`, `sessions`, `bitbeast_species`,
+  `owned_bitbeasts`, `inventory`, `quests_progress`, `achievements`, `battle_records`,
+  `battle_turns`, `capture_records`, `game_saves`, `player_progress`, `rate_limits`,
+  `idempotency_keys`. FKs, CHECKs (level 1–100, hp ≤ max_hp, money ≥ 0, qty 0–9999),
+  unique indexes and a partial unique index that allows only one active battle per player.
+- [x] `scripts/export-seed.mjs` generates `worker/seed.sql` + `worker/seed-meta.json` from
+  `src/game/data/species.js`: exactly 67 species, MB001/MB068 present, MB015 absent, no
+  duplicates, with stats/types/capture/evolution/learn/body/traits/signature.
+- [x] `scripts/verify-seed.mjs` independently re-checks the seed and fingerprint (11 checks).
 
-### Automated — `npm test` (26 checks, all passing)
+### Auth and sessions
 
-Data integrity (15 elements, chart multiplier validity, every element has a strength and a
-weakness, 67 species all reference real moves/abilities/regions/evolutions, every region has
-NPCs/encounters/exits), stat growth, EXP curve invertibility, EXP gain scaling, STAB/typing
-damage, immunity = 0, status immunity, residual damage, capture monotonicity and legendary
-resistance, battle turn resolution + EXP award, capture orb consumption, trainer battle
-restrictions, healing items, new-game state, inventory/money guards, quest idempotency,
-evolution application, battle↔save round-trip, party healing, and map connectivity for all 11
-regions including entity pads.
+- [x] HMAC-SHA256 guest tokens (WebCrypto) **plus** a D1 `sessions` row: hashed token,
+  integer expiry (30 days), `revoked_at`, device hash binding and last-seen. A player id alone
+  is never a credential.
+- [x] `POST /api/session`: resumes only via a valid bearer token or a matching device key;
+  refuses unauthenticated `playerId` claims (`ACCOUNT_CLAIM_REFUSED`); server-generates ids;
+  atomic player + starter + inventory + progress creation; concurrent same-device requests
+  collapse to one player (unique index + re-read).
+- [x] Device keys are stored as `sha256("mb.device." + key)`; tokens as
+  `sha256("mb.session." + token)`, so a database leak cannot be replayed.
 
-### Manual browser verification (Chromium, dev server)
+### Server-authoritative gameplay
 
-- Title screen renders; no console errors.
-- New Game → starter selection → world loads (Phaser canvas, tiles, NPCs, chests, gate, player).
-- Intro dialogue advances with keyboard and action button.
-- Walking into tall grass produced a wild encounter.
-- Battle screen: cards, sprites, HP/EXP bars, move menu, type-effectiveness message, turn
-  resolution back to the action menu.
-- Bag in battle: capture orb consumed, shake sequence, “broke free”, foe counter-attacks —
-  battle continues correctly.
-- Run action ends a wild battle.
-- Continue after reload restores trainer, money, party and region.
-- MonsterDex: 67 entries, 1 caught, silhouettes for unknown, detail page with all sections.
-- Party and Bag panels render; heal action present.
-- 390×844 viewport: no horizontal overflow, D-pad/action buttons visible, world still playable.
+- [x] `POST /api/battle/start` rolls encounters server-side (region table + CSPRNG) or loads a
+  trainer team from `regions.js`; builds the party from D1; persists the full battle snapshot
+  and PRNG position; one active battle per player.
+- [x] `POST /api/battle/turn` rehydrates the same `Battle` class, applies one action, persists
+  the new snapshot/PRNG state, consumes inventory and appends `battle_turns` with
+  `UNIQUE(battle_id, turn)`. Replayed/stale turns return 409; the client cannot supply damage,
+  HP, capture outcomes or rewards.
+- [x] `POST /api/capture` is bound to a `battleId`; HP/status/level come from the stored battle.
+  The species row comes from D1, the roll is CSPRNG-backed, the orb is consumed, and the
+  capture + party insertion + dex/progress rows are written in one D1 batch.
+- [x] `POST /api/battle/finish` grants money/EXP once (`rewards_granted` + idempotency key),
+  persists levels/EXP/moves, restores party HP (arena rule), updates `player_progress` and
+  advances server-witnessed quest objectives.
+- [x] `PUT /api/save` validates a ≤64 KiB snapshot with a strict whitelist (top-level fields,
+  units, species/move/item/quest/achievement ids, stat/inventory/dex bounds). Documented as
+  client-owned data: its money/EXP never feed shops, rewards or the leaderboard.
+- [x] Shop buy/sell with server prices, conditional balance/inventory updates, compensation on
+  failure, and idempotency keys; `GET /api/inventory`.
+- [x] Quests: progress only from server-witnessed defeat/catch events plus inventory checks at
+  claim time; claims pay once. Achievements and the leaderboard derive only from D1.
+- [x] Origin allowlist (exact production, anchored preview regex, explicit dev origin), body
+  size/content-type/unknown-field rejection, KV rate limits per route and identity.
 
-### Not verified
+### Frontend integration
 
-- Supabase migrations were not executed against a live project (no credentials in this
-  environment). SQL is unverified beyond review.
-- No physical iOS/Android devices; no Firefox/Safari runs.
-- No automated browser test suite.
+- [x] `src/ui/battle.js` renders server snapshots and events for wild battles. It hydrates the
+  shared battle object on every turn, sends only action intent, and calls `/battle/finish`.
+- [x] `src/main.js` starts server wild battles first and falls back to the identical local
+  engine on any failure; best-effort `PUT /api/save` sync after local saves.
+- [x] `src/services/api.js` — full route client, `CLOUD_ENABLED` (`VITE_CLOUD_API`), 2 s health
+  probe cache, session resume by device key, 401 retry, active-battle forfeit-and-retry.
 
----
+### Tests
+
+- [x] `vitest.config.js` + `@cloudflare/vitest-pool-workers` (workerd, local D1/KV from
+  `wrangler.toml`); migrations and seed are applied per test file through `?raw` imports.
+- [x] `test/schema.test.js` (10) — tables, FK enforcement, bounds, `UNIQUE(battle_id, turn)`,
+  exact seed contents, dex numbering, unique names, region/quest references, seed manifest.
+- [x] `test/api.test.js` (39) — sessions/concurrency/expiry/revocation/device binding, player
+  isolation, save validation, battle start/turn/replay/reward-once, capture roll + storage,
+  capture maths, shop transactions + idempotency, quest claim, achievements, leaderboard,
+  origins, invalid requests and rate limiting.
+
+## 3. Known issues / limitations (honest)
+
+1. **Cloud saves are snapshots, not authority.** Money/EXP in a save never affect server
+   progression. There is no merge/conflict resolution.
+2. **Two ledgers while online.** The local save is still advanced so offline play continues;
+   server state is separate. Consolidating them is the next architecture step.
+3. **Quest steps without provenance.** `talk`/`region` steps cannot be verified server-side, so
+   quests containing them are not claimable online. `first_friend` (two defeats) is.
+4. **Trainer battles in the UI are local.** The endpoint supports and tests them; the world
+   currently sends only wild battles to the server.
+5. **Evolution and region-arrival achievements** are not derivable from server tables yet.
+6. **67/1,024 species**, generated sprites, first-pass balance (unchanged from slice 1).
+7. **No remote deployment was performed.** No Cloudflare credentials were used; D1/KV ids in
+   `wrangler.toml` are placeholders, and preview/production isolation is configured but unproven
+   on remote infrastructure.
+8. **Browser integration was verified earlier against a local Worker** (server capture + offline
+   fallback). After the final runner restart the servers were not restarted, so the final code
+   was checked by build + Worker tests, not a fresh browser run.
+
+## 4. Testing results (actual, 2026-11-30)
+
+| Command | Result |
+| --- | --- |
+| `npm test` | 26/26 logic + 49/49 Worker checks, exit 0 |
+| `npx vitest run` | 2 files, 49/49 passed, exit 0 |
+| `npm run test:seed` | 11/11 checks passed, exit 0 |
+| `npx vite build` | 79 modules, 1,917.78 kB (467.23 kB gzip), exit 0 |
+| `wrangler d1 migrations apply monsterbit --local` | 0001_init.sql, 23 commands, exit 0 |
+| `wrangler d1 execute ... --file worker/seed.sql` | success, exit 0 |
+| `GET /api/health` on `wrangler dev` | 200, 67 species, KV ok |
+| Vite proxy `POST /api/session` | 201 |
+
+**Unrun:** remote D1/KV migrations, any deployment, Pages preview deploy, production
+verification, physical devices, Firefox/Safari.
 
 ## 5. Files changed
 
-- Added: `src/game/{systems,data,render,state,scenes}/*`, `src/ui/{battle,menus}.js`,
-  `scripts/test.mjs`, `supabase/migrations/002_gameplay_schema.sql`, `DEVELOPMENT_PROGRESS.md`.
-- Rewritten: `index.html`, `src/main.js`, `src/styles.css`, `README.md`, `vite.config.js`,
-  `package.json` (test script).
-- Moved: `auth.js → src/services/auth.js`, `supabase.js → src/services/supabase.js`,
-  `001_initial_schema.sql → supabase/migrations/`.
-- Removed: root `engine.js`, `WorldScene.js`, `src/game/data/creatures.js` (superseded).
-
----
+- Added: `migrations/0001_init.sql`, `worker/{index,auth,http,validate,data,battle,game,quests,achievements,ratelimit}.js`,
+  `worker/seed.sql`, `worker/seed-meta.json`, `pages/wrangler.toml`,
+  `pages/functions/api/[[path]].js`, `src/game/battleSnapshot.js`, `src/services/api.js`,
+  `test/{setup,helpers,schema.test,api.test}.js`, `vitest.config.js`,
+  `scripts/{export-seed,verify-seed}.mjs`, `wrangler.toml`.
+- Updated: `src/ui/battle.js`, `src/main.js`, `src/game/systems/battle.js` (server outcome
+  parameter only), `package.json`, `README.md`.
+- Removed: slice-1 `worker/migrations`, `scripts/worker-test.mjs`, `wrangler.api.toml`.
 
 ## 6. Next development steps (in order)
 
-1. **Trusted server** — move `systems/` into a Cloudflare Worker; add `POST /api/battle/start`,
-   `POST /api/battle/turn`, `POST /api/capture`, `POST /api/shop/buy`, each verifying the Supabase
-   JWT and writing with the service role. Replay turn logs and reject impossible states.
-2. **Cloud saves** — enable `game_saves` writes through a validating RPC, keep localStorage as the
-   offline cache, resolve conflicts by `updatedAt`.
-3. **Roster production** — add species in region batches of 12, each with a distinct archetype +
-   trait set, and a balance pass per rarity tier.
-4. **Art upgrade path** — allow `species.spriteUrl` to override the generator; hand-draw the
-   starters and legendaries first.
-5. **Balance telemetry** — log turn counts and capture attempts per encounter locally to tune
-   EXP and orb prices.
-6. **Content** — remaining badge quests, special encounter conditions (time of day, weather),
-   post-game tower floors.
-7. **Accessibility & performance** — focus traps in modals, reduced-motion preference, Phaser
-   code-splitting, LRU sprite cache.
-8. **Automated browser tests** — a small Playwright spec covering new game → encounter → capture →
-   save → reload.
-
----
+1. **Single source of progression** — make server state canonical, replace local battle rewards
+   with a reconciliation step, then widen cloud saves to resume online.
+2. **Quest provenance routes** — server-side NPC interaction and region-arrival events so all
+   quests are claimable.
+3. **Trainer battles online** — send `trainerId` from the world and use the existing endpoint.
+4. **Evolutions server-side** — level/stone evolution as an authoritative mutation + achievement.
+5. **Deployment** — create real D1/KV resources for preview and production, apply migrations,
+   set secrets, deploy the Worker and Pages, and run the auth/battle/capture checks on the live
+   origin.
+6. **Roster and art** — continue species batches and optional hand-drawn sprite overrides.
 
 ## 7. Resume instructions
 
-If work continues in a later session:
-
-1. Read this file, then run `npm install && npm test && npm run build`.
-2. Start `npm run dev` and confirm the world loads before editing.
-3. Keep game rules in `src/game/systems/` free of DOM/Phaser imports — that separation is what
-   makes the server phase possible.
-4. Add a test in `scripts/test.mjs` for every rule change; the suite runs in under a second.
-5. Update this file's testing section with what was actually run.
+1. `npm ci`, then `npm run db:migrate && npm run db:seed`, then `npm test && npm run build`.
+2. Start `npm run dev:api` and `npm run dev`; confirm `/api/health` reports 67 species.
+3. Keep `src/game/systems/` free of DOM/Worker imports — both sides import them unchanged.
+4. Every rule change belongs in a Worker test (`test/`) and, if pure, in `scripts/test.mjs`.
+5. Never put a real `SESSION_SECRET` or database id in git; use `wrangler secret`.

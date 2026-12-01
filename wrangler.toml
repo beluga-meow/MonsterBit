@@ -1,3 +1,60 @@
-name = "monsterbit"
+# MonsterBit API Worker (production + preview isolation).
+#
+#   wrangler d1 create monsterbit
+#   wrangler d1 create monsterbit-preview
+#   wrangler kv namespace create RATE_LIMIT
+#   wrangler kv namespace create SPECIES_CACHE
+#   # repeat each with --env preview, then paste the ids below
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put SESSION_SECRET --env preview
+#   wrangler deploy
+#   wrangler deploy --env preview
+#
+# Preview and production use different D1 databases, KV namespaces and secrets.
+# Never point the preview at production data.
+
+name = "monsterbit-api"
+main = "worker/index.js"
 compatibility_date = "2025-06-01"
-pages_build_output_dir = "./dist"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "monsterbit"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "00000000000000000000000000000001"
+
+[[kv_namespaces]]
+binding = "SPECIES_CACHE"
+id = "00000000000000000000000000000002"
+
+# ---------------------------------------------------------------- preview ---
+[env.preview]
+name = "monsterbit-api-preview"
+
+[env.preview.vars]
+ENVIRONMENT = "preview"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "monsterbit-preview"
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "migrations"
+
+[[env.preview.kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "00000000000000000000000000000003"
+
+[[env.preview.kv_namespaces]]
+binding = "SPECIES_CACHE"
+id = "00000000000000000000000000000004"
