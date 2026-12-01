@@ -6,7 +6,7 @@
 export const QUESTS = {
   first_friend: {
     id: 'first_friend', title: 'A First Friend', giver: 'professor',
-    desc: 'Professor Vela wants to see how you and your new partner work together.',
+    desc: 'Professor Pixel wants to see how you and your new partner work together.',
     steps: [{ type: 'defeat', target: 'any', count: 2, label: 'Win 2 wild battles' }],
     rewards: { money: 300, items: { small_tonic: 3, capture_orb: 5 } },
     requires: [],

@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { getRegion, rollEncounter } from '../data/regions.js';
 import { generateMap, isSolid, isEncounterTile, TILE_SIZE } from '../systems/mapgen.js';
 import { ensureTileTexture } from '../render/tiles.js';
-import { trainerCanvas } from '../render/sprites.js';
+import { trainerCanvas, trainerCanvasFromAppearance } from '../render/sprites.js';
+import { appearanceKey, normalizeAppearance } from '../data/appearance.js';
 import { hashString } from '../render/pixel.js';
 import { createRng } from '../systems/rng.js';
 import { audio } from '../render/audio.js';
@@ -34,6 +35,8 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     const state = this.handlers.getState?.();
+    this.playerAppearance = normalizeAppearance(state?.appearance);
+    this.appearanceKey = appearanceKey(this.playerAppearance);
     const regionId = this.startRegion || state?.region || 'verdantia';
     const region = getRegion(regionId);
     this.region = region;
@@ -132,8 +135,16 @@ export class WorldScene extends Phaser.Scene {
   }
 
   trainerTexture(kind, dir, frame) {
-    const key = `trainer:${kind}:${dir}:${frame}`;
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, trainerCanvas(kind, dir, frame));
+    const custom = kind === 'player';
+    const key = custom
+      ? `trainer:player:${this.appearanceKey}:${dir}:${frame}`
+      : `trainer:${kind}:${dir}:${frame}`;
+    if (!this.textures.exists(key)) {
+      const canvas = custom
+        ? trainerCanvasFromAppearance(this.playerAppearance, dir, frame)
+        : trainerCanvas(kind, dir, frame);
+      this.textures.addCanvas(key, canvas);
+    }
     return key;
   }
 

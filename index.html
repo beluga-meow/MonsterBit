@@ -27,24 +27,36 @@
         <div class="title-menu">
           <button id="btn-continue" class="menu-button hidden">CONTINUE</button>
           <button id="btn-new" class="menu-button primary">NEW GAME</button>
-          <button id="btn-title-dex" class="menu-button">MONSTERDEX</button>
+          <button id="btn-title-dex" class="menu-button">BITDEX</button>
           <button id="btn-options" class="menu-button">OPTIONS</button>
         </div>
-        <p class="title-note" id="title-note">Original Bitbeasts. No downloads. Runs in your browser.</p>
+        <p class="title-note" id="title-note">40+ original BitBeasts. No downloads. Runs offline in your browser.</p>
       </div>
-      <button id="btn-account" class="account-button">SIGN IN</button>
       <p class="title-foot">v1.0 · A MONSTERBIT ADVENTURE</p>
     </section>
 
-    <!-- --------------------------------------------------------- new game -->
+    <!-- ------------------------------------------- new trainer / creator -->
     <section id="screen-newgame" class="screen newgame-screen hidden">
-      <div class="panel wide">
-        <h2 class="panel-title">NEW TRAINER</h2>
-        <p class="panel-sub">Professor Vela has three partners who have not chosen anyone yet.</p>
-        <label class="field">
-          <span>TRAINER NAME</span>
-          <input id="input-trainer" type="text" maxlength="16" value="Trainer" autocomplete="off" />
-        </label>
+      <div class="panel wide creator-panel">
+        <h2 class="panel-title">NEW ROOKIE TRAINER</h2>
+        <p class="panel-sub">Professor Pixel left a gift box with three BitBeasts. Build your trainer, then pick the one that follows you home.</p>
+
+        <div class="creator-top">
+          <div class="creator-preview-wrap">
+            <img id="creator-preview" class="creator-preview" alt="Your trainer" />
+            <span class="creator-preview-label">YOU</span>
+            <button id="btn-randomize" class="menu-button tiny">RANDOMISE</button>
+          </div>
+          <div class="creator-fields">
+            <label class="field">
+              <span>TRAINER NAME</span>
+              <input id="input-trainer" type="text" maxlength="12" value="Rookie" autocomplete="off" spellcheck="false" />
+            </label>
+            <p id="creator-name-error" class="field-error" role="alert"></p>
+            <div id="creator-options" class="creator-options"></div>
+          </div>
+        </div>
+
         <p class="field-label">CHOOSE YOUR PARTNER</p>
         <div id="starter-grid" class="starter-grid"></div>
         <div class="panel-actions">

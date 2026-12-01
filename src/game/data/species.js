@@ -14,12 +14,12 @@
 export const SPECIES = [
   // ---------------------------------------------------------------- Verdantia
   {
-    id: 'MB001', name: 'Sprigling', types: ['Grass'], rarity: 'common', region: 'verdantia',
+    id: 'MB001', name: 'Sproutbit', types: ['Grass'], rarity: 'common', region: 'verdantia',
     base: { hp: 46, atk: 49, def: 48, spa: 60, spd: 50, spe: 44 }, ability: 'verdant_bond',
     learn: [[1, 'tackle'], [1, 'vine_whip'], [7, 'root_snare'], [13, 'seed_volley'], [20, 'bloom_pulse'], [30, 'thorn_storm']],
     evolve: { level: 16, into: 'MB002' }, capture: 200, body: 'quad', traits: ['sprout', 'leaf_tail'],
     dex: 'A sprout-backed grazer that naps in sunbeams. Its leaf tail turns toward light even while asleep.',
-    story: 'Every Verdantia trainer remembers their first Sprigling: curious, stubborn, and always hungry.',
+    story: 'Every Bitville rookie remembers their first Sproutbit: curious, stubborn, and always hungry.',
     habitat: 'Sunlit meadows and hedgerows.',
   },
   {
@@ -37,16 +37,16 @@ export const SPECIES = [
     learn: [[1, 'thorn_storm'], [1, 'stone_bulwark'], [1, 'bloom_pulse'], [38, 'quake_pulse'], [46, 'solar_flare'], [52, 'lumen_blessing']],
     evolve: null, capture: 45, body: 'quad', traits: ['antlers', 'leaf_tail', 'armor'], signature: 'thorn_storm',
     dex: 'The grove-keeper of Verdantia. Moss grows along its antlers, and a single step can root an entire field.',
-    story: 'Old maps mark Verdantross as a guardian of the first seed, planted before Celestia City existed.',
+    story: 'Old maps mark Verdantross as a guardian of the first seed, planted before Bitville existed.',
     habitat: 'Ancient groves at the forest edge.',
   },
   {
-    id: 'MB004', name: 'Brookit', types: ['Water'], rarity: 'common', region: 'verdantia',
+    id: 'MB004', name: 'Dripbit', types: ['Water'], rarity: 'common', region: 'verdantia',
     base: { hp: 52, atk: 48, def: 50, spa: 58, spd: 52, spe: 50 }, ability: 'torrent_veil',
     learn: [[1, 'tackle'], [1, 'bubble_jet'], [7, 'ice_armor'], [14, 'tidal_slap'], [22, 'frost_brine'], [32, 'deep_current']],
     evolve: { level: 16, into: 'MB005' }, capture: 200, body: 'aquatic', traits: ['fins', 'tail_fin'],
     dex: 'A playful stream-dweller that squirts water at anything that moves. It can hold its breath for an hour.',
-    story: 'Brookit pods dam small streams to make warm pools, which the whole meadow drinks from.',
+    story: 'Dripbit pods dam small streams to make warm pools, which the whole meadow drinks from.',
     habitat: 'Streams, ponds and rain pools.',
   },
   {
@@ -64,16 +64,16 @@ export const SPECIES = [
     learn: [[1, 'deep_current'], [1, 'blizzard_howl'], [1, 'healing_rain'], [40, 'glacier_lance'], [48, 'frost_brine'], [54, 'overcharge']],
     evolve: null, capture: 45, body: 'serpent', traits: ['fins', 'antlers', 'armor'], signature: 'frost_brine',
     dex: 'A living whirlpool with antlers of clear ice. Its breath freezes the surface of any lake it guards.',
-    story: 'Legends say Maelstrome dragged the sunken bell of old Celestia to the bottom and rings it each winter.',
+    story: 'Legends say Maelstrome dragged the sunken bell of old Bitville to the bottom and rings it each winter.',
     habitat: 'Deep lakes and cold river gorges.',
   },
   {
-    id: 'MB007', name: 'Cindercub', types: ['Fire'], rarity: 'common', region: 'verdantia',
+    id: 'MB007', name: 'Embit', types: ['Fire'], rarity: 'common', region: 'verdantia',
     base: { hp: 48, atk: 58, def: 46, spa: 56, spd: 46, spe: 54 }, ability: 'blaze_heart',
     learn: [[1, 'tackle'], [1, 'ember_spit'], [7, 'cinder_rush'], [14, 'ember_guard'], [22, 'flame_burst'], [32, 'solar_flare']],
     evolve: { level: 16, into: 'MB008' }, capture: 200, body: 'quad', traits: ['mane', 'tail_fire'],
     dex: 'A warm-blooded pup whose mane crackles when it is excited. It sneezes sparks when nervous.',
-    story: 'Cindercubs were once kept as hearth guardians; they still curl up on warm stones at night.',
+    story: 'Embits were once kept as hearth guardians; they still curl up on warm stones at night.',
     habitat: 'Warm clearings and sun-baked rock.',
   },
   {
@@ -127,7 +127,7 @@ export const SPECIES = [
     learn: [[1, 'swift_dive'], [1, 'glimmer_ray'], [1, 'updraft'], [28, 'cyclone'], [36, 'radiance'], [44, 'lumen_blessing']],
     evolve: null, capture: 65, body: 'flyer', traits: ['wings', 'crest', 'tail_tuft'],
     dex: 'Sunlight bends around Galewing in flight. Its wingbeats are used as a clock by travellers.',
-    story: 'Celestia City keeps a mated pair of Galewing above the bell tower as weather-wardens.',
+    story: 'Bitville keeps a mated pair of Galewing above the bell tower as weather-wardens.',
     habitat: 'High meadows and updraft cliffs.',
   },
   {
@@ -248,7 +248,7 @@ export const SPECIES = [
     learn: [[1, 'prism_beam'], [1, 'geode_crush'], [1, 'radiance'], [34, 'lattice_wall'], [42, 'solar_flare'], [50, 'supernova']],
     evolve: null, capture: 38, body: 'quad', traits: ['shards', 'horns', 'glow'], signature: 'prism_beam',
     dex: 'Its crystalline jaws split light into colours that do not exist. Prismaw sees heat, lies, and the shape of things to come.',
-    story: 'The first MonsterDex lens was cut from a Prismaw shed, which is why it can record what others cannot.',
+    story: 'The first BitDex lens was cut from a Prismaw shed, which is why it can record what others cannot.',
     habitat: 'Prism caverns beneath the peaks.',
   },
   {
@@ -546,7 +546,7 @@ export const SPECIES = [
     learn: [[1, 'shard_fling'], [1, 'glimmer_ray'], [1, 'lattice_wall'], [30, 'prism_beam'], [38, 'radiance'], [46, 'lumen_blessing']],
     evolve: null, capture: 42, body: 'crystal', traits: ['shards', 'glow', 'float', 'ribbons'],
     dex: 'A floating chime of living crystal. Auralune rings when someone tells the truth, which makes it a poor party guest.',
-    story: 'The tower bells of Celestia were tuned to an Auralune\'s chord, and the city has not been out of tune since.',
+    story: 'The tower bells of Bitville were tuned to an Auralune\'s chord, and the city has not been out of tune since.',
     habitat: 'Resonant crystal chambers.',
   },
   {
@@ -573,7 +573,7 @@ export const SPECIES = [
     learn: [[1, 'iron_maul'], [1, 'star_needle'], [1, 'focus_wave'], [42, 'gravity_well'], [50, 'supernova'], [58, 'lattice_wall']],
     evolve: null, capture: 14, body: 'golem', traits: ['runes', 'armor', 'float', 'aura'], signature: 'gravity_well',
     dex: 'Its script rewrites itself as it fights. Runeclast is a walking instruction manual for a machine nobody has built yet.',
-    story: 'The MonsterDex\'s first page is a copy of a Runeclast plate. Nobody has been able to read the original since.',
+    story: 'The BitDex\'s first page is a copy of a Runeclast plate. Nobody has been able to read the original since.',
     habitat: 'The sealed observatory.',
   },
 
@@ -620,7 +620,7 @@ export const SPECIES = [
     learn: [[1, 'radiance'], [1, 'star_needle'], [1, 'lumen_blessing'], [50, 'supernova'], [58, 'gravity_well'], [66, 'solar_flare']],
     evolve: null, capture: 3, body: 'crystal', traits: ['crown', 'glow', 'wings', 'aura', 'float'], signature: 'radiance',
     dex: 'The Tower\'s last light. Aetherion is not a creature so much as the plan for one, kept safe until the world is ready to need it.',
-    story: 'Every MonsterDex entry ends with the same line, in a hand nobody recognises: "Aetherion is listening."',
+    story: 'Every BitDex entry ends with the same line, in a hand nobody recognises: "Aetherion is listening."',
     habitat: 'The apex of the Skyward Tower.',
   },
   {

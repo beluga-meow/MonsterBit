@@ -10,13 +10,19 @@ import { ABILITIES } from '../src/game/data/abilities.js';
 import { ITEMS, getItem } from '../src/game/data/items.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { REGIONS } from '../src/game/data/regions.js';
+import {
+  SKIN_TONES, HAIR_STYLES, HAIR_COLORS, SHIRTS, PANTS, CAPS, CAP_COLORS, SHOES,
+  NAME_MAX, defaultAppearance, normalizeAppearance, appearancePalette, appearanceKey,
+  cycleOption, sanitizeTrainerName,
+} from '../src/game/data/appearance.js';
+import { migrate } from '../src/game/state/save.js';
 import { computeStats, expForLevel, levelFromExp, expGain, movesForLevel } from '../src/game/systems/stats.js';
 import { computeDamage, tryStatus, residualDamage } from '../src/game/systems/damage.js';
 import { captureChance } from '../src/game/systems/capture.js';
 import { createRng } from '../src/game/systems/rng.js';
 import { generateMap, isSolid, MAP_W, MAP_H } from '../src/game/systems/mapgen.js';
 import { Battle, createUnit } from '../src/game/systems/battle.js';
-import { newGame, addItem, removeItem, itemCount, spendMoney, addMoney, advanceQuests, startQuest, pendingEvolution, evolveOwned, createOwned, toBattleUnit, fromBattleUnit, healParty } from '../src/game/state/gameState.js';
+import { newGame, addItem, removeItem, itemCount, spendMoney, addMoney, advanceQuests, startQuest, pendingEvolution, evolveOwned, createOwned, toBattleUnit, fromBattleUnit, healParty, trainerTitle } from '../src/game/state/gameState.js';
 
 let passed = 0;
 const failures = [];
@@ -102,7 +108,8 @@ test('every region has encounters, exits and enough walkable content', () => {
     assert(region.name && region.biome, `${region.id} missing metadata`);
     assert((region.npcs || []).length > 0, `${region.id} has no NPCs`);
     assert((region.exits || []).length > 0 || region.id === 'tower', `${region.id} has no exits`);
-    if (region.id !== 'city') assert(region.encounters.length > 0, `${region.id} has no encounters`);
+    // Towns and interiors are safe zones: they legitimately have no wild encounters.
+    if (region.id !== 'city' && !region.safe) assert(region.encounters.length > 0, `${region.id} has no encounters`);
     for (const entry of region.encounters || []) {
       assert(getSpecies(entry.species), `${region.id} encounters unknown ${entry.species}`);
       assert(entry.min <= entry.max, `${region.id} has an inverted level range`);
@@ -349,6 +356,179 @@ test('generated maps are connected and entity pads are walkable', () => {
       assert(!isSolid(map.tiles[pad.y][pad.x]), `${region.id} entity at ${pad.x},${pad.y} is on a solid tile`);
     }
   }
+});
+
+/* ------------------------------------------------------------ appearance */
+test('every appearance option list is valid and unique', () => {
+  const lists = { SKIN_TONES, HAIR_STYLES, HAIR_COLORS, SHIRTS, PANTS, CAPS, CAP_COLORS, SHOES };
+  for (const [name, list] of Object.entries(lists)) {
+    assert(Array.isArray(list) && list.length >= 2, `${name} needs at least two options`);
+    const ids = new Set();
+    for (const option of list) {
+      assert(option.id && option.label, `${name} option missing id/label`);
+      assert(!ids.has(option.id), `${name} has duplicate id ${option.id}`);
+      ids.add(option.id);
+      if (option.color) assert(/^#[0-9a-f]{6}$/i.test(option.color), `${name}.${option.id} has a bad colour`);
+    }
+  }
+});
+
+test('default appearance is fully valid', () => {
+  const appearance = defaultAppearance();
+  assert(JSON.stringify(normalizeAppearance(appearance)) === JSON.stringify(appearance), 'the default outfit must be a valid, unchanged appearance');
+});
+
+test('normalizeAppearance repairs missing and unknown fields', () => {
+  const fallback = defaultAppearance();
+  const repaired = normalizeAppearance({ skin: 'not-a-tone', hairStyle: 'short', shirt: 42 });
+  assert(repaired.skin === fallback.skin, 'unknown skin must fall back');
+  assert(repaired.hairStyle === 'short', 'valid field must be kept');
+  assert(repaired.shirt === fallback.shirt, 'invalid shirt must fall back');
+  for (const value of Object.values(repaired)) assert(typeof value === 'string' && value.length > 0, 'every field must be a string');
+  assert(normalizeAppearance(null).skin === fallback.skin, 'null must normalise');
+  assert(normalizeAppearance({}).cap === fallback.cap, 'empty object must normalise');
+});
+
+test('appearance palette resolves every saved part to a colour', () => {
+  const palette = appearancePalette({
+    skin: 'espresso', hairStyle: 'spiky', hairColor: 'violet', shirt: 'sprout',
+    pants: 'plum', cap: 'beanie', capColor: 'sunbeam', shoes: 'bone',
+  });
+  for (const key of ['skin', 'hair', 'shirt', 'pants', 'accent', 'capColor', 'shoes']) {
+    assert(/^#[0-9a-f]{6}$/i.test(palette[key]), `${key} is not a colour (${palette[key]})`);
+  }
+  assert(palette.hairStyle === 'spiky' && palette.cap === 'beanie', 'style fields must pass through');
+  assert(palette.shirt === SHIRTS.find((s) => s.id === 'sprout').color, 'shirt colour must match the option');
+});
+
+test('appearanceKey changes with the outfit and is stable for the same one', () => {
+  const base = defaultAppearance();
+  assert(appearanceKey(base) === appearanceKey({ ...base }), 'same outfit must share a key');
+  assert(appearanceKey(base) !== appearanceKey({ ...base, shirt: 'plum' }), 'different shirt must change the key');
+  assert(appearanceKey(base) === appearanceKey({ ...base, skin: 'nonsense' }), 'unknown fields normalise to one key');
+});
+
+test('cycleOption wraps around in both directions', () => {
+  const first = SKIN_TONES[0].id;
+  const last = SKIN_TONES[SKIN_TONES.length - 1].id;
+  assert(cycleOption('skin', last, 1) === first, 'forward cycling must wrap');
+  assert(cycleOption('skin', first, -1) === last, 'backward cycling must wrap');
+  assert(cycleOption('nope', 'x', 1) === 'x', 'unknown fields are returned unchanged');
+});
+
+test('trainer names are validated and profanity filtered', () => {
+  assert(sanitizeTrainerName('  Nova  ').name === 'Nova', 'names must be trimmed');
+  assert(sanitizeTrainerName('Mary  Jane').name === 'Mary Jane', 'whitespace must collapse');
+  assert(sanitizeTrainerName('').name === 'Rookie', 'empty names get the default');
+  assert(sanitizeTrainerName('', { allowFallback: false }).ok === false, 'strict mode rejects empty names');
+  assert(sanitizeTrainerName('a'.repeat(NAME_MAX + 1)).ok === false, 'overlong names are rejected');
+  assert(sanitizeTrainerName('Nova<script>').ok === false, 'symbols are rejected');
+  assert(sanitizeTrainerName('Professor Pixel').ok === false, 'reserved names are rejected');
+  assert(sanitizeTrainerName('Zero').ok === false, 'reserved names are rejected (case-insensitive)');
+  assert(sanitizeTrainerName('Zo\u0000ro').name === 'Zoro', 'control characters are stripped');
+  assert(sanitizeTrainerName('Kai-9').ok === true, 'letters, digits and hyphens are allowed');
+});
+
+test('a new game stores the chosen appearance and starts in the bedroom', () => {
+  const appearance = { ...defaultAppearance(), skin: 'umber', hairStyle: 'pigtails', shirt: 'plum' };
+  const state = newGame({ trainerName: 'Nova', starterId: 'MB007', appearance });
+  assert(state.trainerName === 'Nova', 'name must be stored');
+  assert(state.appearance.skin === 'umber', 'skin must be stored');
+  assert(state.appearance.hairStyle === 'pigtails', 'hair style must be stored');
+  assert(state.region === 'room', 'a new game starts in the player\'s room');
+  assert(state.party.length === 1 && state.party[0].speciesId === 'MB007', 'starter must be created');
+  assert(itemCount(state, 'capture_orb') >= 5, 'a Rookie starts with MonsterBalls');
+  assert(trainerTitle({ ...state, stats: { ...state.stats, battlesWon: 0, captures: 0 } }) === 'Rookie Trainer', 'new trainers are Rookies');
+});
+
+test('older saves migrate to a valid appearance without losing progress', () => {
+  const legacy = migrate({
+    trainerName: 'Old Timer', party: [], inventory: {}, dex: { seen: {}, caught: {} },
+    flags: {}, quests: {}, achievements: {}, stats: { battlesWon: 7 },
+  });
+  assert(legacy.trainerName === 'Old Timer', 'name must survive migration');
+  assert(legacy.appearance && legacy.appearance.skin, 'migration must add an appearance');
+  assert(legacy.stats.battlesWon === 7, 'stats must survive migration');
+  assert(legacy.version === 4, 'migration must stamp the new save version');
+  const partial = migrate({ trainerName: 'Half', party: [], appearance: { skin: 'honey' } });
+  assert(partial.appearance.skin === 'honey', 'known parts are kept');
+  assert(partial.appearance.shirt === defaultAppearance().shirt, 'missing parts are filled in');
+});
+
+/* ------------------------------------------------------- Bitville interiors */
+test('Bitville is a safe town with doors to every interior', () => {
+  const bitville = REGIONS.city;
+  assert(bitville.name === 'Bitville', 'the starting town is Bitville');
+  assert(bitville.safe === true, 'Bitville must be safe');
+  const targets = bitville.exits.map((exit) => exit.to);
+  for (const id of ['home', 'hospital', 'mart', 'lab', 'verdantia']) {
+    assert(targets.includes(id), `Bitville needs a door to ${id}`);
+  }
+  assert(targets.includes('room') === false, 'the bedroom is reached through the house, not the street');
+});
+
+test('every interior is enterable and returns to Bitville', () => {
+  const interiors = Object.values(REGIONS).filter((region) => region.interior);
+  assert(interiors.length >= 4, `expected at least 4 interiors, got ${interiors.length}`);
+  for (const region of interiors) {
+    assert(region.safe === true, `${region.id} must be safe`);
+    assert(region.encounters.length === 0, `${region.id} must not spawn wild BitBeasts`);
+    assert(region.npcs.length > 0, `${region.id} needs someone inside`);
+    for (const door of region.exits) {
+      const target = REGIONS[door.to];
+      assert(target, `${region.id} door leads nowhere (${door.to})`);
+      const back = (target.exits || []).find((exit) => exit.to === region.id);
+      assert(back, `${door.to} needs a door back to ${region.id}`);
+    }
+  }
+  for (const id of ['home', 'hospital', 'mart', 'lab']) {
+    assert(REGIONS[id].exits.some((exit) => exit.to === 'city'), `${id} needs a door back to Bitville`);
+  }
+  const room = REGIONS.room;
+  assert(room.exits.some((exit) => exit.to === 'home'), 'the bedroom connects to the house');
+  assert(REGIONS.home.exits.some((exit) => exit.to === 'room'), 'the house connects to the bedroom');
+});
+
+test('interior services are staffed and stocked', () => {
+  const healer = REGIONS.hospital.npcs.find((npc) => npc.heal);
+  assert(healer && healer.name === 'Nurse Bibi', 'BitCare needs Nurse Bibi');
+  const shop = REGIONS.mart.npcs.find((npc) => npc.shop);
+  assert(shop && shop.shop.includes('capture_orb'), 'MonsterMart must sell MonsterBalls');
+  assert(shop.shop.includes('small_tonic'), 'MonsterMart must sell tonics');
+  const professor = REGIONS.lab.npcs.find((npc) => npc.name === 'Professor Pixel');
+  assert(professor, 'Pixel Lab needs Professor Pixel');
+  assert(REGIONS.home.npcs.some((npc) => npc.heal), 'Mom heals the team at home');
+});
+
+test('every interior door has a walkable spawn on both sides', () => {
+  for (const region of Object.values(REGIONS)) {
+    for (const exit of region.exits) {
+      const target = REGIONS[exit.to];
+      assert(target, `${region.id} exit points at unknown region ${exit.to}`);
+      const spawnTile = generateMap(target, 7).tiles[exit.spawn.y]?.[exit.spawn.x];
+      assert(spawnTile && !isSolid(spawnTile), `${region.id} -> ${exit.to} spawn ${exit.spawn.x},${exit.spawn.y} is blocked`);
+    }
+  }
+});
+
+/* ------------------------------------------------------------- rebranding */
+test('starters are the three Lunara partners', () => {
+  const names = ['MB001', 'MB004', 'MB007'].map((id) => getSpecies(id).name);
+  assert(names.join(',') === 'Sproutbit,Dripbit,Embit', `unexpected starters: ${names.join(',')}`);
+  assert(getSpecies('MB001').types[0] === 'Grass', 'Sproutbit must be Grass');
+  assert(getSpecies('MB004').types[0] === 'Water', 'Dripbit must be Water');
+  assert(getSpecies('MB007').types[0] === 'Fire', 'Embit must be Fire');
+});
+
+test('MonsterBall tiers exist and are ordered by strength', () => {
+  for (const [id, name] of [['capture_orb', 'MonsterBall'], ['swift_ball', 'SuperBall'], ['dream_ball', 'MoonBall']]) {
+    const item = getItem(id);
+    assert(item && item.name === name, `${id} must be the ${name}`);
+    assert(item.kind === 'capture', `${name} must be a capture item`);
+    assert(item.tier >= 1 && item.tier <= 3, `${name} needs a tier`);
+  }
+  assert(getItem('capture_orb').ball < getItem('swift_ball').ball, 'SuperBall must beat MonsterBall');
+  assert(getItem('swift_ball').ball < getItem('dream_ball').ball, 'MoonBall must beat SuperBall');
 });
 
 /* -------------------------------------------------------------------- end */

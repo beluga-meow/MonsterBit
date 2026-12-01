@@ -10,10 +10,12 @@ import { computeStats, movesForLevel, expForLevel, evolutionAt, MAX_LEVEL } from
 import { createUnit } from '../systems/battle.js';
 import { QUESTS, ACHIEVEMENTS } from '../data/quests.js';
 import { createRng } from '../systems/rng.js';
+import { defaultAppearance, normalizeAppearance, sanitizeTrainerName } from '../data/appearance.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const PARTY_LIMIT = 6;
-export const STARTING_POSITION = { region: 'verdantia', x: 4, y: 11 };
+// A new adventure starts in the player's room in Bitville.
+export const STARTING_POSITION = { region: 'room', x: 4, y: 11 };
 
 let uidCounter = 0;
 const nextUid = () => `u${Date.now().toString(36)}${(++uidCounter).toString(36)}`;
@@ -36,16 +38,18 @@ export function createOwned(speciesId, level, opts = {}) {
   };
 }
 
-export function newGame({ trainerName = 'Trainer', starterId = 'MB001' } = {}) {
+export function newGame({ trainerName = 'Rookie', starterId = 'MB001', appearance = null } = {}) {
   const rng = createRng(Date.now());
   const starter = createOwned(starterId, 5);
+  const validatedName = sanitizeTrainerName(trainerName).name;
   const state = {
     version: SAVE_VERSION,
     id: nextUid(),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     playtime: 0,
-    trainerName: trainerName.trim().slice(0, 16) || 'Trainer',
+    trainerName: validatedName,
+    appearance: normalizeAppearance(appearance || defaultAppearance()),
     money: 800,
     region: STARTING_POSITION.region,
     x: STARTING_POSITION.x,

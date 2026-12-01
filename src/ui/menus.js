@@ -1,5 +1,5 @@
 /**
- * All out-of-battle menus: MonsterDex, party, bag, shop, quests, world map,
+ * All out-of-battle menus: BitDex, party, bag, shop, quests, world map,
  * settings, achievements, profile and save management. Pixel-art HTML panels,
  * driven entirely by the save state.
  */
@@ -112,7 +112,7 @@ function renderDex(state, ctx) {
 
   const html = `
     <div class="dex-tools">
-      <input id="dex-search" type="search" placeholder="Search name or ID…" value="${dexView.query}" aria-label="Search the MonsterDex" />
+      <input id="dex-search" type="search" placeholder="Search name or ID…" value="${dexView.query}" aria-label="Search the BitDex" />
       <select id="dex-type" aria-label="Filter by element">
         <option value="all">ALL ELEMENTS</option>
         ${TYPES.map((t) => `<option value="${t}" ${dexView.type === t ? 'selected' : ''}>${t.toUpperCase()}</option>`).join('')}
@@ -141,7 +141,7 @@ function renderDex(state, ctx) {
       }).join('') || '<p class="empty-note">No entries match this filter.</p>'}
     </div>`;
 
-  showPanel('MONSTERDEX', html, [
+  showPanel('BITDEX', html, [
     { label: 'CLOSE', onClick: closePanel },
   ]);
 
@@ -240,7 +240,7 @@ export function openParty(state, ctx = {}) {
           <div class="card-buttons"><button class="mini-button" data-frombox="${index}" ${state.party.length >= PARTY_LIMIT ? 'disabled' : ''}>ADD</button></div>
         </div>`;
       }).join('')}</div>` : ''}
-      <p class="panel-sub" style="margin-top:14px">A full party holds ${PARTY_LIMIT}. Extra captures go to storage. Evolve at the level shown in the MonsterDex.</p>`;
+      <p class="panel-sub" style="margin-top:14px">A full party holds ${PARTY_LIMIT}. Extra captures go to storage. Evolve at the level shown in the BitDex.</p>`;
 
     showPanel(`YOUR PARTY · ${state.party.length}/${PARTY_LIMIT}`, html, [
       { label: 'HEAL PARTY', onClick: () => { healParty(state); ctx.toast?.('Your party was healed.'); ctx.save?.(); render(); } },

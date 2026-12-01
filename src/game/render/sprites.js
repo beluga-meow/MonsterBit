@@ -9,6 +9,7 @@
 import { PixelGrid, shade, mix, hashString } from './pixel.js';
 import { TYPE_META } from '../data/types.js';
 import { getSpecies } from '../data/species.js';
+import { appearancePalette } from '../data/appearance.js';
 
 const INK = '#171320';
 
@@ -532,19 +533,27 @@ const PLAYER_PALETTES = {
 };
 
 /**
- * 16x20 trainer sprite. `frame` alternates legs for the walk cycle.
+ * 16x16 trainer sprite. `frame` alternates legs for the walk cycle.
+ *
+ * One shared body is used for NPCs and for the player, so custom parts
+ * (skin, hair style, hair colour, shirt, pants, cap, shoes) recolour cleanly
+ * and the creator preview matches the overworld exactly.
  */
-export function trainerCanvas(kind = 'player', dir = 'down', frame = 0) {
-  const p = PLAYER_PALETTES[kind] || PLAYER_PALETTES.player;
+export function drawTrainer(p, dir = 'down', frame = 0, style = {}) {
   const g = new PixelGrid(16);
   const ink = '#241c2a';
   const legOffset = frame % 2 === 0 ? 0 : 1;
+  const hairStyle = style.hairStyle || 'short';
+  const cap = style.cap || 'none';
+  const capColor = style.capColor || p.accent;
+  const shoeColor = style.shoes || ink;
 
-  // Legs (feet sit on the bottom tile edge)
+  // Legs + shoes (feet sit on the bottom tile edge)
   g.rect(5, 12, 2, 3 - legOffset, p.pants);
   g.rect(9, 12, 2, 2 + legOffset, p.pants);
-  g.rect(4, 15, 3, 1, ink);
-  g.rect(9, 15, 3, 1, ink);
+  g.rect(4, 15, 3, 1, shoeColor);
+  g.rect(9, 15, 3, 1, shoeColor);
+  if (shoeColor !== ink) g.rect(4, 14, 3, 1, shade(shoeColor, -0.3));
   // Body
   g.rect(4, 7, 8, 6, p.shirt);
   g.rect(4, 7, 8, 1, shade(p.shirt, 0.2));
@@ -556,11 +565,46 @@ export function trainerCanvas(kind = 'player', dir = 'down', frame = 0) {
   g.rect(12, 11, 2, 1, p.skin);
   // Head
   g.rect(4, 1, 8, 6, p.skin);
+  // Hair base + style
   g.rect(4, 0, 8, 2, p.hair);
   g.rect(3, 1, 1, 3, p.hair);
   g.rect(12, 1, 1, 3, p.hair);
+  if (hairStyle === 'long') {
+    g.rect(3, 2, 1, 6, p.hair);
+    g.rect(12, 2, 1, 6, p.hair);
+    g.rect(4, 6, 2, 2, p.hair);
+    g.rect(10, 6, 2, 2, p.hair);
+  } else if (hairStyle === 'pigtails') {
+    g.ellipse(2, 2, 2, 2, [p.hair, shade(p.hair, 0.12)]);
+    g.ellipse(13, 2, 2, 2, [p.hair, shade(p.hair, 0.12)]);
+    g.rect(4, 0, 8, 2, p.hair);
+  } else if (hairStyle === 'spiky') {
+    for (let i = 0; i < 4; i++) {
+      g.set(4 + i * 2, 0, shade(p.hair, 0.18));
+      g.set(5 + i * 2, 0, p.hair);
+      g.set(4 + i * 2, 1, p.hair);
+    }
+  }
+  // Cap / beanie / visor sits over the hair.
+  if (cap === 'cap' || cap === 'beanie') {
+    g.rect(3, 0, 10, 3, capColor);
+    g.rect(3, 0, 10, 1, shade(capColor, 0.22));
+  }
+  if (cap === 'cap') g.rect(3, 3, 10, 1, shade(capColor, -0.28));
+  if (cap === 'beanie') {
+    g.rect(3, 3, 10, 1, '#f3ecdc');
+    g.rect(7, -0, 2, 1, shade(capColor, 0.35));
+  }
+  if (cap === 'visor') {
+    g.rect(3, 1, 10, 1, shade(capColor, -0.15));
+    g.rect(3, 3, 10, 1, shade(capColor, -0.35));
+  }
+
+  // Face, per direction.
   if (dir === 'up') {
-    g.rect(4, 0, 8, 5, p.hair);
+    g.rect(4, 1, 8, 5, p.hair);
+    if (cap !== 'none') g.rect(3, 0, 10, 4, capColor);
+    if (cap === 'beanie') g.rect(3, 4, 10, 1, '#f3ecdc');
   } else if (dir === 'left') {
     g.rect(3, 3, 2, 2, p.skin);
     g.set(4, 3, ink);
@@ -573,11 +617,26 @@ export function trainerCanvas(kind = 'player', dir = 'down', frame = 0) {
     g.rect(6, 3, 1, 2, ink);
     g.rect(9, 3, 1, 2, ink);
     g.set(5, 5, shade(p.skin, -0.15));
+    g.rect(7, 5, 2, 1, shade(p.skin, -0.2));
   }
   // Scarf / accent
   g.rect(4, 7, 8, 1, p.accent);
   g.outline(ink);
-  return g.toCanvas(1); // 16x16 texture
+  return g;
+}
+
+export function trainerCanvas(kind = 'player', dir = 'down', frame = 0) {
+  return drawTrainer(PLAYER_PALETTES[kind] || PLAYER_PALETTES.player, dir, frame).toCanvas(1);
+}
+
+/** Player sprite built from the saved character-creator options. */
+export function trainerCanvasFromAppearance(appearance, dir = 'down', frame = 0) {
+  return drawTrainer(appearancePalette(appearance), dir, frame).toCanvas(1);
+}
+
+/** Data URL of the player sprite, used by the creator preview and profile card. */
+export function appearanceDataUrl(appearance, scale = 4, dir = 'down') {
+  return drawTrainer(appearancePalette(appearance), dir, 0).toCanvas(scale).toDataURL();
 }
 
 /** Capture-device icons, 16x16 logical. */

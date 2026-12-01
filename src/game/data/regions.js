@@ -17,30 +17,31 @@ const npc = (id, name, x, y, sprite, lines, extra = {}) => ({ id, name, x, y, sp
 
 export const REGIONS = {
   city: {
-    id: 'city', name: 'Celestia City', subtitle: 'The lamp-lit capital', biome: 'city',
+    id: 'city', name: 'Bitville', subtitle: 'Home of the very first MonsterBall', biome: 'city',
     levels: [2, 4], music: 'town', safe: true, spawn: W,
     encounters: [],
-    exits: [{ x: W.x, y: W.y, to: 'verdantia', spawn: { x: 29, y: 11 }, label: 'Verdantia Meadows' }],
+    exits: [
+      { x: W.x, y: W.y, to: 'verdantia', spawn: { x: 29, y: 11 }, label: 'Verdantia Meadows' },
+      { x: 6, y: 11, to: 'home', spawn: { x: 4, y: 12 }, label: "Rookie's House" },
+      { x: 10, y: 11, to: 'hospital', spawn: { x: 4, y: 12 }, label: 'BitCare Hospital' },
+      { x: 14, y: 11, to: 'mart', spawn: { x: 4, y: 12 }, label: 'MonsterMart' },
+      { x: 18, y: 11, to: 'lab', spawn: { x: 4, y: 12 }, label: 'Pixel Lab' },
+    ],
     npcs: [
-      npc('professor', 'Professor Vela', 8, 10, 'professor', [
-        'Ah, there you are. That partner of yours chose you the moment you walked in.',
-        'Take the MonsterDex. It records every Bitbeast you meet — and, I suspect, more than that.',
-        'Start in the meadows west of the gate. Warden Sil will let you through when she trusts you.',
+      npc('professor', 'Professor Pixel', 8, 12, 'professor', [
+        'Ah, there you are. That partner of yours chose you the moment you opened the gift box.',
+        'Take the BitDex. It records every BitBeast you meet — and, I suspect, more than that.',
+        'The meadows are west of town. Warden Sil will open the forest gate once she trusts you.',
       ], { quest: 'first_friend', gives: { capture_orb: 5, small_tonic: 2 } }),
-      npc('healer', 'Nurse Omi', 14, 12, 'healer', [
-        'Your Bitbeasts look tired. I can patch them up, free of charge.',
-        'There. All better. Come back any time.',
-      ], { heal: true }),
-      npc('shop_city', 'Shopkeeper Fenn', 20, 12, 'shop', [
-        'Orbs, tonics, and the occasional terrible idea. What will it be?',
-      ], {
-        shop: ['capture_orb', 'swift_ball', 'small_tonic', 'large_tonic', 'antidote', 'burn_salve', 'thaw_spray', 'wake_salt', 'spark_gel'],
-      }),
-      npc('rival', 'Kade', 24, 10, 'rival', [
-        'Vela gave you one too? Hm.',
-        'Fine. Meet me in the meadows and we will see whose partner is actually worth the dex entry.',
-      ], { battle: { team: [{ species: 'MB007', level: 5 }], reward: 300, name: 'Rival Kade' } }),
-      npc('city_elder', 'Elder Maru', 11, 14, 'elder', [
+      npc('rival', 'Rook', 24, 12, 'rival', [
+        'Pixel gave you one too? Hm.',
+        'Fine. Meet me in the meadows and we will see whose BitBeast is actually worth the bit entry.',
+      ], { battle: { team: [{ species: 'MB007', level: 5 }], reward: 300, name: 'Rival Rook' } }),
+      npc('pixie', 'Pixie', 12, 12, 'villager', [
+        'You picked one already? I still do not know which of the three is right for me.',
+        'Pixel says the BitBeast picks the trainer. That sounds like something people say so you stop asking.',
+      ]),
+      npc('city_elder', 'Elder Maru', 20, 12, 'elder', [
         'The tower has been quiet for eleven years. Quiet is not the same as empty.',
         'When you reach the ruins, look up. The answer is carved in the ceiling, not the floor.',
       ]),
@@ -49,6 +50,100 @@ export const REGIONS = {
       { id: 'city_chest', x: 26, y: 15, item: 'capture_orb', qty: 3 },
       { id: 'city_chest2', x: 6, y: 6, item: 'small_tonic', qty: 2 },
     ],
+  },
+
+  /* ------------------------------------------------- Bitville interiors */
+  home: {
+    id: 'home', name: 'Rookie House', subtitle: 'It smells like breakfast in here', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 12 },
+    encounters: [],
+    exits: [
+      { x: 2, y: 11, to: 'city', spawn: { x: 6, y: 12 }, label: 'Bitville' },
+      { x: 17, y: 2, to: 'room', spawn: { x: 4, y: 12 }, label: "Rookie's Room" },
+    ],
+    npcs: [
+      npc('mom', 'Mom', 10, 12, 'villager', [
+        'Up already? Your friends are waiting in your room, you know.',
+        'Leave your BitBeasts with me and I will patch them up. Free of charge — I am your mother.',
+      ], { heal: true }),
+      npc('home_tv', 'Old TV', 24, 12, 'sign', [
+        'A documentary about the Moon is playing. The narrator sounds worried.',
+        '"...and tonight, for the first time in a century, the Moon will appear to crack."',
+      ]),
+    ],
+    chests: [
+      { id: 'home_chest', x: 26, y: 12, item: 'small_tonic', qty: 2 },
+    ],
+  },
+
+  room: {
+    id: 'room', name: "Rookie's Room", subtitle: 'Your adventure starts here', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 11 },
+    encounters: [],
+    exits: [{ x: 2, y: 11, to: 'home', spawn: { x: 17, y: 4 }, label: 'Downstairs' }],
+    npcs: [
+      npc('room_poster', 'Contest Poster', 26, 12, 'sign', [
+        'A faded poster: "LUNARA LEAGUE — EIGHT GUARDIANS. ONE CHAMPION."',
+        'Somebody has drawn little horns on the Champion.',
+      ]),
+    ],
+    chests: [
+      { id: 'gift_box', x: 20, y: 12, item: 'capture_orb', qty: 5 },
+      { id: 'room_chest', x: 26, y: 6, item: 'small_tonic', qty: 3 },
+    ],
+  },
+
+  hospital: {
+    id: 'hospital', name: 'BitCare Hospital', subtitle: 'Free healing, no questions', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 12 },
+    encounters: [],
+    exits: [{ x: 2, y: 11, to: 'city', spawn: { x: 10, y: 12 }, label: 'Bitville' }],
+    npcs: [
+      npc('healer', 'Nurse Bibi', 16, 12, 'healer', [
+        'Your BitBeasts look tired. Put the whole team on the counter, I can patch them up.',
+        'There. All better. Come back any time — healing is always free here.',
+      ], { heal: true }),
+      npc('hospital_clerk', 'Receptionist Tam', 24, 12, 'villager', [
+        'BitCare treats BitBeasts and trainers alike. Mostly trainers who forgot to heal before a Guardian.',
+      ]),
+    ],
+    chests: [{ id: 'hospital_chest', x: 28, y: 6, item: 'revive_seed', qty: 1 }],
+  },
+
+  mart: {
+    id: 'mart', name: 'MonsterMart', subtitle: 'Everything a Rookie Trainer needs', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 12 },
+    encounters: [],
+    exits: [{ x: 2, y: 11, to: 'city', spawn: { x: 14, y: 12 }, label: 'Bitville' }],
+    npcs: [
+      npc('shop_city', 'Shopkeeper Fenn', 16, 12, 'shop', [
+        'MonsterBalls, tonics, and the occasional terrible idea. What will it be?',
+      ], {
+        shop: ['capture_orb', 'swift_ball', 'small_tonic', 'large_tonic', 'antidote', 'burn_salve', 'thaw_spray', 'wake_salt', 'spark_gel'],
+      }),
+      npc('mart_clerk', 'Stock Clerk Ivo', 24, 12, 'villager', [
+        'A SuperBall is just a MonsterBall that went to the gym. The MoonBall is the one that works at night.',
+      ]),
+    ],
+    chests: [{ id: 'mart_chest', x: 28, y: 6, item: 'capture_orb', qty: 2 }],
+  },
+
+  lab: {
+    id: 'lab', name: 'Pixel Lab', subtitle: 'Where the BitDex was invented', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 12 },
+    encounters: [],
+    exits: [{ x: 2, y: 11, to: 'city', spawn: { x: 18, y: 12 }, label: 'Bitville' }],
+    npcs: [
+      npc('lab_pixel', 'Professor Pixel', 16, 12, 'professor', [
+        'The three starters in that box are not pets. They are choices.',
+        'Whichever one followed you out of the box will follow you to the Moon if it has to.',
+      ]),
+      npc('lab_assistant', 'Assistant Wren', 24, 12, 'engineer', [
+        'The BitDex is a camera, a notebook and a very stubborn database in one small brick.',
+        'Do not drop it in a river. We only built the one.',
+      ]),
+    ],
+    chests: [{ id: 'lab_chest', x: 28, y: 6, item: 'swift_ball', qty: 2 }],
   },
 
   verdantia: {
@@ -63,7 +158,7 @@ export const REGIONS = {
       { species: 'MB014', weight: 6, min: 4, max: 6 },
     ],
     exits: [
-      { x: W.x, y: W.y, to: 'city', spawn: { x: 4, y: 11 }, label: 'Celestia City' },
+      { x: W.x, y: W.y, to: 'city', spawn: { x: 2, y: 11 }, label: 'Bitville' },
       { x: E.x, y: E.y, to: 'mystic', spawn: { x: 3, y: 11 }, label: 'Mystic Forest', requires: { item: 'verdant_pass' } },
       { x: N.x, y: N.y, to: 'ember', spawn: { x: 17, y: 19 }, label: 'Ember Volcano' },
     ],
@@ -79,7 +174,7 @@ export const REGIONS = {
       npc('meadow_sign', 'Trail Marker', 17, 13, 'sign', [
         'NORTH: Ember Volcano. Bring water. Bring more water.',
         'EAST: Mystic Forest (gate controlled by Warden Sil).',
-        'WEST: Celestia City.',
+        'WEST: Bitville.',
       ]),
       npc('meadow_herbalist', 'Herbalist Sef', 7, 9, 'villager', [
         'Tall grass hides Bitbeasts. Walk through it and one will find you.',

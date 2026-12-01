@@ -1,7 +1,8 @@
 # MonsterBit — Development Progress
 
-Last updated: 2026-11-29
-Status: **playable vertical slice with real systems**, not a finished 1,024-species release.
+Last updated: 2026-12-01
+Status: **offline single-player vertical slice**. Phase 1 (BitBeast rebrand, character creator,
+Bitville interiors, intro scene) is complete and tested; Phases 2–6 are not started.
 
 ---
 
@@ -241,3 +242,77 @@ If work continues in a later session:
    makes the server phase possible.
 4. Add a test in `scripts/test.mjs` for every rule change; the suite runs in under a second.
 5. Update this file's testing section with what was actually run.
+
+
+---
+
+## 8. Phase 1 — BitBeast rebrand, character creator, Bitville interiors (2026-12-01)
+
+Branch: `feat/bitbeast-phase1`, cut from `main` (`0218c79`). The Cloudflare branch
+(`feat/server-authoritative-api`) was **not** touched.
+
+### Offline-only cleanup (required by the single-player rule)
+
+- Removed `src/services/auth.js`, `src/services/supabase.js`, `supabase/`, `deploy/worker.js`,
+  `wrangler.toml`, `sites.manifest.json` and the `@supabase/supabase-js` + `wrangler`
+  dependencies. No login button, cloud sync, leaderboard, trading or online battle code remains.
+- Saves are local (`localStorage` in `state/save.js`); export/import stays in Options.
+
+### Rebrand
+
+- Monsters are **BitBeasts**, the dex is the **BitDex**, the player is a **Rookie Trainer**.
+- Capture items are **MonsterBall / SuperBall / MoonBall** tiers (existing specialist balls keep
+  their names). Item ids are unchanged, so old saves keep working.
+- Starters renamed: **Sproutbit** (Grass, MB001), **Dripbit** (Water, MB004), **Embit**
+  (Fire, MB007). The starting town is **Bitville**; the professor is **Professor Pixel**;
+  the rivals are **Rook** and **Pixie**.
+
+### Character creator (`src/game/data/appearance.js`)
+
+- Eight independent parts: skin tone (6), hair style (4), hair colour (8), shirt (6), pants (5),
+  cap (4 styles), cap colour (5), shoes (4). Live pixel preview, RANDOMISE button.
+- Layered renderer (`drawTrainer`) so each part recolours separately; the same sprite is used in
+  the creator preview and the overworld, cached per outfit.
+- Name field validates length, characters and a reserved-word blacklist; names are normalised
+  and stored on the save.
+- `SAVE_VERSION` 4. `migrate()` adds a valid default appearance to older saves without touching
+  their name, party, inventory or progress.
+
+### Bitville interiors (`src/game/data/regions.js`)
+
+- `home` (Mom heals, TV), `room` (the adventure starts here, gift box), `hospital`
+  (Nurse Bibi, free healing), `mart` (Shopkeeper Fenn, MonsterBalls + tonics), `lab`
+  (Professor Pixel, Assistant Wren).
+- New `interior` tileset (wall painter + rug accent) and a door on every side so all interiors
+  are two-way connected to Bitville. Interiors are `safe` and have no wild encounters.
+
+### Intro scene (`src/main.js`)
+
+- New game starts in the bedroom. Rook and Pixie arrive, the gift box is explained, Pixie
+  challenges the player with the starter that beats theirs, and Mom heals the team afterwards.
+- One-shot: `flags.intro_started` / `flags.intro_done`; losing still continues the story.
+
+### Tests
+
+15 new checks in `scripts/test.mjs` (41 total): appearance option integrity, normalisation of
+missing/unknown fields, palette resolution, cache keys, option cycling, name validation and
+blacklist, new-game appearance + starting region + MonsterBalls, v3→v4 save migration,
+Bitville/interior connectivity (both directions), interior services, walkable door spawns,
+starter names/types and MonsterBall tiers.
+
+### Verified
+
+| Command | Result |
+| --- | --- |
+| `npm ci` | exit 0 (lockfile in sync after dependency removal) |
+| `node scripts/test.mjs` | 41/41 checks passed, exit 0 |
+| `npm run build` | 33 modules, 1,688 kB (407 kB gzip), exit 0 |
+| `npm run dev` | served on 0.0.0.0:3000, `/` and `/src/main.js` 200 |
+
+Not run: click-through of the creator/intro in a browser, Android build, device testing.
+
+### Not started (Phases 2–6)
+
+Quest chapters 1–11 and the Lunara region map, Guardian 1–2 and the rest of the league,
+double/triple/rotation battles, day-night/seasons/weather, the full 40-species Lunara roster,
+the emulator frame, PWA/Capacitor packaging and the APK workflow.

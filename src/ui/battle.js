@@ -395,7 +395,7 @@ export class BattleUI {
       this.state.region = 'city';
       this.state.x = 4;
       this.state.y = 11;
-      this.onToast(loss ? `You blacked out and lost ₡${loss}.` : 'You blacked out and woke up in Celestia City.');
+      this.onToast(loss ? `You blacked out and lost ₡${loss}.` : 'You blacked out and woke up in Bitville.');
     }
 
     const summary = {

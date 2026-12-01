@@ -17,6 +17,7 @@ export const BIOMES = {
   ruins: { base: '#6e6a5e', alt: '#656155', noise: '#7a7568', tall: '#5a564b', tip: '#9a9484', path: '#89836f', pathAlt: '#79735f', water: '#4a7d80', waterAlt: '#3a6669', solid: 'pillar', accent: 'rubble', rock: '#7c7668' },
   tower: { base: '#7fa8d6', alt: '#749cc9', noise: '#96bdE6', tall: '#a9c9ea', tip: '#eaf4ff', path: '#c7d9ec', pathAlt: '#b2c6dd', water: '#a8d8f0', waterAlt: '#8bc4e4', solid: 'cloud', accent: 'star', rock: '#9db4cc' },
   city: { base: '#8f9a90', alt: '#859186', noise: '#9ea89e', tall: '#6f7d6f', tip: '#b6c2b6', path: '#b9a58c', pathAlt: '#a89478', water: '#5aa8d0', waterAlt: '#4490b8', solid: 'building', accent: 'flower', rock: '#7d857d' },
+  interior: { base: '#9c8a72', alt: '#94826b', noise: '#a9977e', tall: '#7f6e58', tip: '#cbbb9f', path: '#c4a98a', pathAlt: '#b39a7d', water: '#6fc7e8', waterAlt: '#54afd2', solid: 'wall', accent: 'rug', rock: '#867761' },
 };
 
 function noise(g, colors, seed, density = 0.18) {
@@ -116,7 +117,19 @@ function building(g, b) {
   g.rect(6, 12, 4, 4, '#7a5a42');
 }
 
-const SOLID_PAINTERS = { tree, pine, rock, crystal, deadtree, cactus, container, pillar, cloud, building };
+function wall(g, b) {
+  g.rect(0, 0, 16, 16, '#7c6b57');
+  g.rect(0, 0, 16, 2, '#9c8a72');
+  g.rect(0, 7, 16, 1, '#63544a');
+  g.rect(0, 13, 16, 1, '#63544a');
+  g.rect(4, 8, 8, 4, '#d9c9a4');
+  g.rect(5, 9, 6, 2, '#8fae7a');
+  g.rect(3, 2, 2, 3, '#b9a88c');
+  g.rect(11, 2, 2, 3, '#b9a88c');
+  g.rect(0, 14, 16, 2, '#54483d');
+}
+
+const SOLID_PAINTERS = { tree, pine, rock, crystal, deadtree, cactus, container, pillar, cloud, building, wall };
 
 function accent(g, b, seed) {
   const style = b.accent;
@@ -148,6 +161,10 @@ function accent(g, b, seed) {
     tri(g, 5, 8, 3, 5, '#c39bf0'); tri(g, 11, 6, 2, 4, '#a07ad0');
   } else if (style === 'rubble') {
     g.rect(3, 10, 3, 2, '#8e887a'); g.rect(9, 7, 2, 2, '#8e887a');
+  } else if (style === 'rug') {
+    g.rect(2, 3, 12, 10, mix(b.base, '#c46a5a', 0.55));
+    g.rect(3, 4, 10, 8, mix(b.base, '#e2a48c', 0.5));
+    g.rect(5, 6, 6, 4, mix(b.base, '#f0d6b0', 0.45));
   } else if (style === 'star') {
     g.set(4, 4, '#ffffff'); g.set(11, 9, '#ffffff'); g.set(7, 12, '#eaf4ff');
   }

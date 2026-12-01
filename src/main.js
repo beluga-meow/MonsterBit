@@ -8,7 +8,7 @@ import { getSpecies, SPECIES } from './game/data/species.js';
 import { getItem } from './game/data/items.js';
 import { getRegion } from './game/data/regions.js';
 import { createUnit } from './game/systems/battle.js';
-import { creatureDataUrl } from './game/render/sprites.js';
+import { creatureDataUrl, appearanceDataUrl } from './game/render/sprites.js';
 import { audio } from './game/render/audio.js';
 import { startGame } from './game/engine.js';
 import {
@@ -21,8 +21,10 @@ import {
   openDex, openParty, openBag, openQuests, openMap, openSettings, openAchievements,
   openProfile, openSaveMenu, openShop, showPanel, closePanel, isPanelOpen,
 } from './ui/menus.js';
-import { supabase, isConfigured } from './services/supabase.js';
-import { signIn, signUp, getProfile, saveProfile } from './services/auth.js';
+import {
+  SKIN_TONES, HAIR_STYLES, HAIR_COLORS, SHIRTS, PANTS, CAPS, CAP_COLORS, SHOES,
+  defaultAppearance, normalizeAppearance, sanitizeTrainerName,
+} from './game/data/appearance.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,7 +36,7 @@ let currentRegion = getRegion('verdantia');
 let selectedStarter = 'MB001';
 let dialogue = null;
 let evolutionOpen = false;
-let currentUser = null;
+let appearance = defaultAppearance();
 let toastTimer = null;
 
 const STARTERS = ['MB001', 'MB004', 'MB007'];
@@ -186,6 +188,7 @@ async function onBattleFinish(summary) {
     const scene = game?.scene.getScene('World');
     scene?.travelTo('city');
   }
+  if (summary?.quest === 'intro_pixie') finishIntro();
   await checkEvolutions();
   const gained = refreshAchievements(state);
   for (const achievement of gained) toast(`Achievement: ${achievement.name}`);
@@ -336,7 +339,7 @@ function openMainMenu() {
   audio.sfx('select');
   const html = `
     <div class="party-list">
-      ${[['profile', 'TRAINER PROFILE'], ['party', 'PARTY'], ['bag', 'BAG'], ['dex', 'MONSTERDEX'], ['quests', 'QUEST JOURNAL'], ['map', 'WORLD MAP'], ['achievements', 'ACHIEVEMENTS'], ['options', 'OPTIONS'], ['save', 'SAVE / LOAD']]
+      ${[['profile', 'TRAINER PROFILE'], ['party', 'PARTY'], ['bag', 'BAG'], ['dex', 'BITDEX'], ['quests', 'QUEST JOURNAL'], ['map', 'WORLD MAP'], ['achievements', 'ACHIEVEMENTS'], ['options', 'OPTIONS'], ['save', 'SAVE / LOAD']]
         .map(([id, label]) => `<button class="menu-button" data-menu="${id}" style="text-align:left">${label}</button>`).join('')}
     </div>`;
   showPanel('MENU', html, [{ label: 'RETURN TO WORLD', className: 'primary', onClick: closePanel }]);
@@ -375,6 +378,7 @@ function enterGame() {
   startWorld();
   refreshHud();
   save();
+  if (!state.flags?.intro_done) runIntro();
   setTimeout(() => {
     const canvas = document.querySelector('#game-container canvas');
     canvas?.setAttribute('aria-label', 'MonsterBit world map');
@@ -401,69 +405,110 @@ function buildStarters() {
   }));
 }
 
-function beginNewGame() {
-  const name = $('input-trainer').value.trim() || 'Trainer';
-  state = newGame({ trainerName: name, starterId: selectedStarter });
-  addItem(state, 'capture_orb', 5);
-  save();
-  enterGame();
-  const starter = getSpecies(selectedStarter);
-  setTimeout(() => {
-    say('Professor Vela', [
-      `${starter.name} chose you. Try not to make it regret that.`,
-      'Walk into tall grass to meet wild Bitbeasts. Weaken them, then throw a Capture Orb.',
-      'The MonsterDex is in your menu. Warden Sil, east of the city, is waiting for a capable trainer.',
-    ]);
-  }, 700);
+/* -------------------------------------------------------------- character */
+
+function previewAppearance() {
+  $('creator-preview').src = appearanceDataUrl(appearance, 5);
 }
 
-/* ------------------------------------------------------------ account/auth */
+function renderCreator() {
+  appearance = normalizeAppearance(appearance);
+  previewAppearance();
+  const rows = [
+    ['skin', 'SKIN', SKIN_TONES, true],
+    ['hairStyle', 'HAIR', HAIR_STYLES, false],
+    ['hairColor', 'HAIR COLOUR', HAIR_COLORS, true],
+    ['shirt', 'SHIRT', SHIRTS, true],
+    ['pants', 'PANTS', PANTS, true],
+    ['cap', 'CAP', CAPS, false],
+    ['capColor', 'CAP COLOUR', CAP_COLORS, true],
+    ['shoes', 'SHOES', SHOES, true],
+  ];
+  $('creator-options').innerHTML = rows.map(([field, label, list, swatch]) => `
+    <div class="creator-row">
+      <span class="creator-label">${label}</span>
+      <div class="creator-swatches" role="group" aria-label="${label}">
+        ${list.map((option) => (swatch
+          ? `<button class="swatch ${appearance[field] === option.id ? 'selected' : ''}" data-field="${field}" data-value="${option.id}" style="--swatch:${option.color}" title="${option.label}" aria-label="${option.label}" aria-pressed="${appearance[field] === option.id}"><span></span></button>`
+          : `<button class="chip-option ${appearance[field] === option.id ? 'selected' : ''}" data-field="${field}" data-value="${option.id}" aria-pressed="${appearance[field] === option.id}">${option.label}</button>`)).join('')}
+      </div>
+    </div>`).join('');
+  $('creator-options').querySelectorAll('[data-field]').forEach((button) => {
+    button.addEventListener('click', () => {
+      appearance[button.dataset.field] = button.dataset.value;
+      audio.sfx('blip');
+      renderCreator();
+    });
+  });
+}
 
-function openAccount() {
-  const configured = isConfigured;
-  const html = `
-    <p class="panel-sub">${configured
-      ? 'Sign in to keep your trainer identity with this browser. Cloud saves are not enabled on this build.'
-      : 'Cloud accounts need VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env. The game is fully playable without them — progress saves in this browser.'}</p>
-    ${configured ? `
-      <label class="field"><span>EMAIL</span><input id="account-email" type="email" autocomplete="email" /></label>
-      <label class="field"><span>PASSWORD</span><input id="account-password" type="password" autocomplete="current-password" minlength="8" /></label>
-      <label class="field"><span>TRAINER NAME (NEW ACCOUNT)</span><input id="account-username" type="text" maxlength="16" /></label>
-      <p class="panel-sub" id="account-message"></p>` : ''}`;
-  showPanel('TRAINER ACCOUNT', html, configured ? [
-    { label: 'LOG IN', onClick: async () => {
-      const msg = $('account-message');
-      msg.textContent = 'Signing in…';
-      try {
-        const { data } = await signIn($('account-email').value.trim(), $('account-password').value);
-        currentUser = data.user;
-        const profile = await getProfile(currentUser.id).catch(() => null);
-        msg.textContent = `Signed in as ${profile?.username || currentUser.email}.`;
-        $('btn-account').textContent = (profile?.username || 'TRAINER').toUpperCase();
-        $('title-note').textContent = `Signed in as ${profile?.username || currentUser.email}.`;
-      } catch (error) {
-        msg.textContent = error.message || 'Sign in failed.';
-      }
-    } },
-    { label: 'CREATE ACCOUNT', onClick: async () => {
-      const msg = $('account-message');
-      try {
-        const username = $('account-username').value.trim() || 'Trainer';
-        const { data } = await signUp($('account-email').value.trim(), $('account-password').value, username);
-        if (data.session) {
-          await saveProfile(data.user.id, username);
-          currentUser = data.user;
-          msg.textContent = 'Account ready and signed in.';
-          $('title-note').textContent = `Signed in as ${username}.`;
-        } else {
-          msg.textContent = 'Account created. Check your email to confirm, then log in.';
-        }
-      } catch (error) {
-        msg.textContent = error.message || 'Registration failed.';
-      }
-    } },
-    { label: 'CLOSE', onClick: closePanel },
-  ] : [{ label: 'CLOSE', className: 'primary', onClick: closePanel }]);
+function randomAppearance() {
+  const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
+  appearance = normalizeAppearance({
+    skin: pick(SKIN_TONES),
+    hairStyle: pick(HAIR_STYLES),
+    hairColor: pick(HAIR_COLORS),
+    shirt: pick(SHIRTS),
+    pants: pick(PANTS),
+    cap: pick(CAPS),
+    capColor: pick(CAP_COLORS),
+    shoes: pick(SHOES),
+  });
+  renderCreator();
+}
+
+function beginNewGame() {
+  const checked = sanitizeTrainerName($('input-trainer').value);
+  if (!checked.ok) {
+    $('creator-name-error').textContent = checked.reason;
+    audio.sfx('cancel');
+    $('input-trainer').focus();
+    return;
+  }
+  $('creator-name-error').textContent = '';
+  state = newGame({ trainerName: checked.name, starterId: selectedStarter, appearance });
+  save();
+  enterGame();
+}
+
+/* ------------------------------------------------------------------ intro */
+
+/** Pixie always brings the starter that has the edge on yours. */
+const PIXIE_COUNTER = { MB001: 'MB007', MB004: 'MB001', MB007: 'MB004' };
+
+function runIntro() {
+  if (state.flags.intro_started) return;
+  state.flags.intro_started = true;
+  const starter = getSpecies(state.party[0]?.speciesId || selectedStarter);
+  setTimeout(() => {
+    say('Rook', [
+      `${state.trainerName}. You actually opened the gift box.`,
+      `Pixel left three BitBeasts and you took the ${starter.types[0]} one. Predictable.`,
+      'Pixie has been staring at hers for an hour. I will be outside.',
+    ], () => {
+      say('Pixie', [
+        'Rook is like that with everyone. Please do not take it personally.',
+        'Um. While we are both here — battle me? Just one BitBeast. I need to know if I can actually do this.',
+      ], () => {
+        startTrainerBattle('Pixie', [{ species: PIXIE_COUNTER[starter.id] || 'MB004', level: 5 }], 200, 'intro_pixie');
+      });
+    });
+  }, 800);
+}
+
+function finishIntro() {
+  if (state.flags.intro_done) return;
+  state.flags.intro_done = true;
+  healParty(state);
+  save();
+  refreshHud();
+  setTimeout(() => {
+    say('Mom', [
+      'A battle in the house. Of course.',
+      'Put them on the table — I will patch everyone up. Free of charge, I am your mother.',
+      'Now go on. Pixel is in the lab, and the meadow is west of town.',
+    ]);
+  }, 500);
 }
 
 /* ---------------------------------------------------------------- wiring */
@@ -471,9 +516,12 @@ function openAccount() {
 $('btn-new').addEventListener('click', () => {
   audio.unlock();
   audio.sfx('select');
+  $('creator-name-error').textContent = '';
+  renderCreator();
   buildStarters();
   showScreen('newgame');
 });
+$('btn-randomize').addEventListener('click', () => { audio.unlock(); audio.sfx('select'); randomAppearance(); });
 $('btn-new-back').addEventListener('click', () => { audio.sfx('cancel'); showScreen('title'); });
 $('btn-new-start').addEventListener('click', () => { audio.unlock(); audio.sfx('select'); beginNewGame(); });
 $('btn-continue').addEventListener('click', () => {
@@ -522,7 +570,6 @@ $('btn-title-dex').addEventListener('click', () => {
   }
   openDex(previewState, { toast });
 });
-$('btn-account').addEventListener('click', () => { audio.unlock(); openAccount(); });
 $('btn-menu').addEventListener('click', openMainMenu);
 document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => {
   audio.sfx('select');
@@ -583,14 +630,6 @@ function boot() {
   if (saves.length) {
     $('btn-continue').classList.remove('hidden');
     $('title-note').textContent = `Continue ${saves[0].trainerName}'s adventure · ${saves[0].party?.length || 0} Bitbeasts`;
-  }
-  if (isConfigured && supabase) {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data?.session?.user) {
-        currentUser = data.session.user;
-        $('btn-account').textContent = (currentUser.email || 'SIGNED IN').toUpperCase();
-      }
-    });
   }
   setInterval(() => {
     if (state && !$('screen-game').classList.contains('hidden')) {
