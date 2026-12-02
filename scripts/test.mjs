@@ -511,6 +511,24 @@ test('every interior door has a walkable spawn on both sides', () => {
   }
 });
 
+test('interiors are rooms, not terrain', () => {
+  for (const region of Object.values(REGIONS).filter((r) => r.interior)) {
+    const map = generateMap(region, 11);
+    const flat = map.tiles.flat();
+    assert(isSolid(map.tiles[1][1]), `${region.id} needs a wall border`);
+    assert(isSolid(map.tiles[MAP_H - 2][MAP_W - 2]), `${region.id} needs a closed room`);
+    assert(!flat.includes('tall'), `${region.id} must not contain tall grass`);
+    assert(!flat.includes('water'), `${region.id} must not contain water`);
+    for (const exit of region.exits) {
+      assert(!isSolid(map.tiles[exit.y][exit.x]), `${region.id} door ${exit.x},${exit.y} is blocked`);
+      assert(!isSolid(map.tiles[exit.y + 1][exit.x]), `${region.id} floor in front of door ${exit.x},${exit.y} is blocked`);
+    }
+    for (const person of region.npcs || []) {
+      assert(!isSolid(map.tiles[person.y][person.x]), `${region.id} NPC ${person.id} is inside a wall`);
+    }
+  }
+});
+
 /* ------------------------------------------------------------- rebranding */
 test('starters are the three Lunara partners', () => {
   const names = ['MB001', 'MB004', 'MB007'].map((id) => getSpecies(id).name);

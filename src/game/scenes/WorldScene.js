@@ -55,6 +55,10 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, map.w * TILE_SIZE, map.h * TILE_SIZE);
     this.cameras.main.startFollow(this.player, true, 0.18, 0.18);
     this.cameras.main.setZoom(2);
+    // The scene instance survives scene.restart(), and a door sets locked = true
+    // before restarting — which kills the timer that would clear it. Reset here
+    // or the player cannot move after their first region transition.
+    this.locked = false;
     this.exitCooldown = 1200;
     this.encounterCooldown = 900;
     this.cameras.main.setRoundPixels(true);

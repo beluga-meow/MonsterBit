@@ -52,34 +52,55 @@ export function generateMap(region, seed = 1) {
   for (let x = 0; x < MAP_W; x++) { set(x, 0, 'solid'); set(x, MAP_H - 1, 'solid'); }
   for (let y = 0; y < MAP_H; y++) { set(0, y, 'solid'); set(MAP_W - 1, y, 'solid'); }
 
-  // Natural scatter.
-  const hasEncounters = (region.encounters || []).length > 0;
-  for (let y = 2; y < MAP_H - 2; y++) {
-    for (let x = 2; x < MAP_W - 2; x++) {
-      const roll = rng.next();
-      if (roll < 0.16) set(x, y, 'solid');
-      else if (roll < 0.44) set(x, y, hasEncounters ? 'tall' : 'accent');
-      else if (roll < 0.48) set(x, y, 'accent');
+  if (region.interior) {
+    // Interiors are rooms, not terrain: a wooden floor, a solid wall ring one
+    // tile inside the border, a carpet in the middle and a counter along the
+    // back wall. No random scatter, roads, water or tall grass.
+    for (let y = 1; y < MAP_H - 1; y++) {
+      for (let x = 1; x < MAP_W - 1; x++) set(x, y, 'path');
     }
-  }
-
-  // Water feature (skip for cities and ruins).
-  if (!region.safe && !region.dry) {
-    const cx = 6 + Math.floor(rng.next() * (MAP_W - 14));
-    const cy = 4 + Math.floor(rng.next() * (MAP_H - 12));
-    for (let y = -2; y <= 2; y++) {
-      for (let x = -3; x <= 3; x++) {
-        if ((x * x) / 9 + (y * y) / 4 <= 1) set(cx + x, cy + y, 'water');
+    for (let x = 1; x < MAP_W - 1; x++) { set(x, 1, 'solid'); set(x, MAP_H - 2, 'solid'); }
+    for (let y = 1; y < MAP_H - 1; y++) { set(1, y, 'solid'); set(MAP_W - 2, y, 'solid'); }
+    for (let y = 8; y <= 15; y++) for (let x = 10; x <= 24; x++) set(x, y, 'accent');
+    // Counters along the back wall, with a gap in the middle to walk through.
+    for (let x = 5; x <= 12; x++) set(x, 3, 'solid');
+    for (let x = 22; x <= 29; x++) set(x, 3, 'solid');
+    // Doorways: the door tile and the floor in front of it always stay open.
+    for (const exit of region.exits || []) {
+      set(exit.x, exit.y, 'path');
+      set(exit.x, exit.y - 1, 'path');
+      set(exit.x, exit.y + 1, 'path');
+    }
+  } else {
+    // Natural scatter.
+    const hasEncounters = (region.encounters || []).length > 0;
+    for (let y = 2; y < MAP_H - 2; y++) {
+      for (let x = 2; x < MAP_W - 2; x++) {
+        const roll = rng.next();
+        if (roll < 0.16) set(x, y, 'solid');
+        else if (roll < 0.44) set(x, y, hasEncounters ? 'tall' : 'accent');
+        else if (roll < 0.48) set(x, y, 'accent');
       }
     }
-  }
 
-  // Roads: main east-west route and north-south route.
-  for (let x = 1; x < MAP_W - 1; x++) { set(x, ROAD_Y, 'path'); set(x, ROAD_Y + 1, 'path'); }
-  for (let y = 1; y < MAP_H - 1; y++) { set(17, y, 'path'); }
-  if (region.safe) {
-    for (let y = 8; y <= 14; y++) for (let x = 13; x <= 21; x++) set(x, y, 'accent');
-    for (let x = 13; x <= 21; x++) set(x, ROAD_Y, 'path');
+    // Water feature (skip for cities and ruins).
+    if (!region.safe && !region.dry) {
+      const cx = 6 + Math.floor(rng.next() * (MAP_W - 14));
+      const cy = 4 + Math.floor(rng.next() * (MAP_H - 12));
+      for (let y = -2; y <= 2; y++) {
+        for (let x = -3; x <= 3; x++) {
+          if ((x * x) / 9 + (y * y) / 4 <= 1) set(cx + x, cy + y, 'water');
+        }
+      }
+    }
+
+    // Roads: main east-west route and north-south route.
+    for (let x = 1; x < MAP_W - 1; x++) { set(x, ROAD_Y, 'path'); set(x, ROAD_Y + 1, 'path'); }
+    for (let y = 1; y < MAP_H - 1; y++) { set(17, y, 'path'); }
+    if (region.safe) {
+      for (let y = 8; y <= 14; y++) for (let x = 13; x <= 21; x++) set(x, y, 'accent');
+      for (let x = 13; x <= 21; x++) set(x, ROAD_Y, 'path');
+    }
   }
 
   // Carve a connection from each gate / entity to the road network.
@@ -105,10 +126,11 @@ export function generateMap(region, seed = 1) {
         if (isSolid(get(pad.x + x, pad.y + y)) || get(pad.x + x, pad.y + y) === 'grass') set(pad.x + x, pad.y + y, 'path');
       }
     }
-    carveToRoad(pad.x, pad.y);
+    // Rooms are already open; carving to the road would drill through walls.
+    if (!region.interior) carveToRoad(pad.x, pad.y);
   }
   // Ensure the middle of the map stays walkable so the two halves connect.
-  for (let y = 1; y < MAP_H - 1; y++) set(17, y, 'path');
+  if (!region.interior) for (let y = 1; y < MAP_H - 1; y++) set(17, y, 'path');
 
   const spawn = region.spawn || { x: 4, y: ROAD_Y };
   for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) set(spawn.x + x, spawn.y + y, 'path');
