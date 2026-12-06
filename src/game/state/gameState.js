@@ -10,10 +10,12 @@ import { computeStats, movesForLevel, expForLevel, evolutionAt, MAX_LEVEL } from
 import { createUnit } from '../systems/battle.js';
 import { QUESTS, ACHIEVEMENTS } from '../data/quests.js';
 import { createRng } from '../systems/rng.js';
+import { defaultAppearance, normalizeAppearance, sanitizeTrainerName } from '../data/appearance.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const PARTY_LIMIT = 6;
-export const STARTING_POSITION = { region: 'verdantia', x: 4, y: 11 };
+// A new adventure starts in the player's room in Bitville.
+export const STARTING_POSITION = { region: 'room', x: 4, y: 11 };
 
 let uidCounter = 0;
 const nextUid = () => `u${Date.now().toString(36)}${(++uidCounter).toString(36)}`;
@@ -36,16 +38,18 @@ export function createOwned(speciesId, level, opts = {}) {
   };
 }
 
-export function newGame({ trainerName = 'Trainer', starterId = 'MB001' } = {}) {
+export function newGame({ trainerName = 'Rookie', starterId = 'MB001', appearance = null } = {}) {
   const rng = createRng(Date.now());
   const starter = createOwned(starterId, 5);
+  const validatedName = sanitizeTrainerName(trainerName).name;
   const state = {
     version: SAVE_VERSION,
     id: nextUid(),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     playtime: 0,
-    trainerName: trainerName.trim().slice(0, 16) || 'Trainer',
+    trainerName: validatedName,
+    appearance: normalizeAppearance(appearance || defaultAppearance()),
     money: 800,
     region: STARTING_POSITION.region,
     x: STARTING_POSITION.x,
@@ -56,7 +60,6 @@ export function newGame({ trainerName = 'Trainer', starterId = 'MB001' } = {}) {
     inventory: {
       capture_orb: 8,
       small_tonic: 4,
-      dex_license: 1,
     },
     dex: { seen: { [starterId]: 1 }, caught: { [starterId]: 1 } },
     flags: {},
@@ -279,6 +282,21 @@ export function questStatus(state, questId) {
   return p.completed ? 'completed' : 'active';
 }
 
+/**
+ * The floating marker an NPC should show: "!" for an offer or a guardian
+ * waiting to be challenged, and nothing once there is no business left.
+ */
+export function questMarkerFor(state, npc) {
+  if (!state || !npc) return '';
+  if (npc.exam) return state.flags?.dex_license ? '' : '!';
+  if (npc.guardian) {
+    const status = questStatus(state, npc.guardian.quest);
+    if (status === 'available' || status === 'active') return '!';
+  }
+  if (npc.quest) return questStatus(state, npc.quest) === 'available' ? '!' : '';
+  return '';
+}
+
 /* ------------------------------------------------------------ achievements */
 
 export function grantAchievement(state, id) {
@@ -311,9 +329,11 @@ export function totalLevels(state) {
   return state.party.reduce((sum, p) => sum + p.level, 0);
 }
 
+/** Every badge and seal the profile and trainer title count. */
+export const BADGE_IDS = ['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest'];
+
 export function trainerTitle(state) {
-  const badges = ['ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
-    .filter((id) => state.inventory[id]).length;
+  const badges = BADGE_IDS.filter((id) => state.inventory[id]).length;
   if (badges >= 4) return 'Elite Trainer';
   if (badges >= 2) return 'Field Trainer';
   if (state.stats.captures >= 10) return 'Collector';

@@ -4,6 +4,7 @@
  * same payload is pushed to the player's private row (see services/cloudSave.js).
  */
 import { SAVE_VERSION } from './gameState.js';
+import { defaultAppearance, normalizeAppearance } from '../data/appearance.js';
 
 const SLOT_KEY = 'monsterbit.saves.v3';
 const ACTIVE_KEY = 'monsterbit.active';
@@ -74,6 +75,10 @@ export function migrate(state) {
   state.defeatedTrainers ||= {};
   state.stats ||= { battlesWon: 0, wildWins: 0, trainerWins: 0, captures: 0, evolutions: 0, steps: 0, faints: 0 };
   state.settings ||= { music: true, sfx: true, volume: 0.55 };
+  // v4 introduced the character creator. Older saves get a valid default
+  // outfit instead of a broken sprite; their name and progress are untouched.
+  state.appearance = normalizeAppearance(state.appearance || defaultAppearance());
+  if (!state.region) state.region = 'verdantia';
   state.version = SAVE_VERSION;
   return state;
 }
@@ -86,6 +91,7 @@ export function importSave(text) {
   try {
     const parsed = JSON.parse(text);
     if (!parsed?.party || !parsed?.trainerName) throw new Error('Not a MonsterBit save file');
+    if (parsed.appearance) parsed.appearance = normalizeAppearance(parsed.appearance);
     return migrate({ ...parsed, id: parsed.id || `import-${Date.now()}` });
   } catch (error) {
     return { error: error.message };

@@ -359,6 +359,7 @@ export class BattleUI {
   endBattle() {
     if (!this.battle) return;
     const result = this.result || this.battle.result;
+    const questsCompleted = [];
     for (const unit of this.battle.playerTeam) fromBattleUnit(this.state, unit);
 
     if (result === 'caught' && this.battle.caughtUnit) {
@@ -368,7 +369,7 @@ export class BattleUI {
       markCaught(this.state, caught.speciesId);
       this.state.stats.captures += 1;
       this.caughtInfo = owned;
-      advanceQuests(this.state, { type: 'catch', target: caught.speciesId });
+      questsCompleted.push(...advanceQuests(this.state, { type: 'catch', target: caught.speciesId }));
       this.onToast(`${caught.name} joined your team!`);
     }
 
@@ -381,10 +382,10 @@ export class BattleUI {
         if (this.rewardMoney) addMoney(this.state, this.rewardMoney);
       }
       for (const unit of this.battle.foeTeam) {
-        advanceQuests(this.state, { type: 'defeat', target: unit.speciesId });
-        advanceQuests(this.state, { type: 'defeat', target: 'any' });
+        questsCompleted.push(...advanceQuests(this.state, { type: 'defeat', target: unit.speciesId }));
+        questsCompleted.push(...advanceQuests(this.state, { type: 'defeat', target: 'any' }));
       }
-      if (this.quest) advanceQuests(this.state, { type: 'defeat', target: this.quest });
+      if (this.quest) questsCompleted.push(...advanceQuests(this.state, { type: 'defeat', target: this.quest }));
     }
 
     if (result === 'defeat') {
@@ -395,7 +396,7 @@ export class BattleUI {
       this.state.region = 'city';
       this.state.x = 4;
       this.state.y = 11;
-      this.onToast(loss ? `You blacked out and lost ₡${loss}.` : 'You blacked out and woke up in Celestia City.');
+      this.onToast(loss ? `You blacked out and lost ₡${loss}.` : 'You blacked out and woke up in Bitville.');
     }
 
     const summary = {
@@ -403,6 +404,7 @@ export class BattleUI {
       caught: this.caughtInfo,
       isWild: this.isWild,
       quest: this.quest,
+      questsCompleted,
     };
     this.root.classList.add('hidden');
     this.battle = null;

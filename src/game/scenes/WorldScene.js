@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { getRegion, rollEncounter } from '../data/regions.js';
 import { generateMap, isSolid, isEncounterTile, TILE_SIZE } from '../systems/mapgen.js';
 import { ensureTileTexture } from '../render/tiles.js';
-import { trainerCanvas } from '../render/sprites.js';
+import { trainerCanvas, trainerCanvasFromAppearance } from '../render/sprites.js';
+import { appearanceKey, normalizeAppearance } from '../data/appearance.js';
+import { questMarkerFor } from '../state/gameState.js';
 import { hashString } from '../render/pixel.js';
 import { createRng } from '../systems/rng.js';
 import { audio } from '../render/audio.js';
@@ -34,6 +36,8 @@ export class WorldScene extends Phaser.Scene {
 
   create() {
     const state = this.handlers.getState?.();
+    this.playerAppearance = normalizeAppearance(state?.appearance);
+    this.appearanceKey = appearanceKey(this.playerAppearance);
     const regionId = this.startRegion || state?.region || 'verdantia';
     const region = getRegion(regionId);
     this.region = region;
@@ -44,7 +48,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildTerrain(map, region);
     this.buildGates(region);
     this.buildChests(region, state);
-    this.buildNpcs(region);
+    this.buildNpcs(region, state);
     this.buildPlayer(state);
     this.buildHud(region);
 
@@ -52,6 +56,10 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, map.w * TILE_SIZE, map.h * TILE_SIZE);
     this.cameras.main.startFollow(this.player, true, 0.18, 0.18);
     this.cameras.main.setZoom(2);
+    // The scene instance survives scene.restart(), and a door sets locked = true
+    // before restarting — which kills the timer that would clear it. Reset here
+    // or the player cannot move after their first region transition.
+    this.locked = false;
     this.exitCooldown = 1200;
     this.encounterCooldown = 900;
     this.cameras.main.setRoundPixels(true);
@@ -132,12 +140,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   trainerTexture(kind, dir, frame) {
-    const key = `trainer:${kind}:${dir}:${frame}`;
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, trainerCanvas(kind, dir, frame));
+    const custom = kind === 'player';
+    const key = custom
+      ? `trainer:player:${this.appearanceKey}:${dir}:${frame}`
+      : `trainer:${kind}:${dir}:${frame}`;
+    if (!this.textures.exists(key)) {
+      const canvas = custom
+        ? trainerCanvasFromAppearance(this.playerAppearance, dir, frame)
+        : trainerCanvas(kind, dir, frame);
+      this.textures.addCanvas(key, canvas);
+    }
     return key;
   }
 
-  buildNpcs(region) {
+  buildNpcs(region, state) {
     this.npcs = [];
     for (const npc of region.npcs || []) {
       const x = npc.x * TILE_SIZE + TILE_SIZE / 2;
@@ -145,11 +161,14 @@ export class WorldScene extends Phaser.Scene {
       const sprite = this.add.image(x, y, this.trainerTexture(npc.sprite || 'villager', 'down', 0));
       sprite.setOrigin(0.5, 0.8);
       sprite.setDepth(5);
-      const mark = this.add.text(x, y - 26, '!', {
+      // Quest givers keep their "!" visible from anywhere on the map; other
+      // NPCs only show the prompt when the player is close enough to talk.
+      const questMark = questMarkerFor(state, npc);
+      const mark = this.add.text(x, y - 26, questMark || '!', {
         fontFamily: 'monospace', fontSize: '10px', color: '#ffe9a3', fontStyle: 'bold',
         stroke: '#241c2a', strokeThickness: 3,
-      }).setOrigin(0.5).setDepth(6).setAlpha(0);
-      this.npcs.push({ npc, sprite, mark });
+      }).setOrigin(0.5).setDepth(6).setAlpha(questMark ? 1 : 0);
+      this.npcs.push({ npc, sprite, mark, questMark });
     }
   }
 
@@ -319,7 +338,7 @@ export class WorldScene extends Phaser.Scene {
       if (d < nearestDist) { nearest = { ...chest, isChest: true }; nearestDist = d; }
     }
     if (this.nearest !== nearest) {
-      this.nearest?.mark?.setAlpha(0);
+      this.nearest?.mark?.setAlpha(this.nearest.questMark ? 1 : 0);
       this.nearest = nearest;
       if (nearest && !nearest.isChest) {
         nearest.mark.setAlpha(1);
@@ -327,8 +346,8 @@ export class WorldScene extends Phaser.Scene {
         this.tweens.add({ targets: nearest.container, scaleX: 1.15, scaleY: 1.15, duration: 300, yoyo: true, repeat: 1 });
       }
     }
-    if (nearest && !nearest.isChest) {
-      nearest.mark.y = nearest.sprite.y - 26 + Math.sin(time / 260) * 2;
+    for (const person of this.npcs) {
+      if (person.questMark) person.mark.y = person.sprite.y - 26 + Math.sin(time / 260) * 2;
     }
   }
 
@@ -360,5 +379,16 @@ export class WorldScene extends Phaser.Scene {
 
   refresh() {
     this.scene.restart({ regionId: this.region.id });
+  }
+
+  /** Recompute quest markers after accepting or completing a quest. */
+  refreshQuestMarks() {
+    const state = this.handlers.getState?.();
+    for (const npc of this.npcs) {
+      const marker = questMarkerFor(state, npc.npc);
+      npc.questMark = marker;
+      npc.mark.setText(marker || '!');
+      npc.mark.setAlpha(marker ? 1 : 0);
+    }
   }
 }

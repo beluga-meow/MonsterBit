@@ -6,7 +6,7 @@
 export const QUESTS = {
   first_friend: {
     id: 'first_friend', title: 'A First Friend', giver: 'professor',
-    desc: 'Professor Vela wants to see how you and your new partner work together.',
+    desc: 'Professor Pixel wants to see how you and your new partner work together.',
     steps: [{ type: 'defeat', target: 'any', count: 2, label: 'Win 2 wild battles' }],
     rewards: { money: 300, items: { small_tonic: 3, capture_orb: 5 } },
     requires: [],
@@ -71,6 +71,58 @@ export const QUESTS = {
     ],
     rewards: { money: 2500, items: { tower_crest: 1, infinity_ball: 3 } },
     requires: [],
+  },
+
+  /* ------------------------------------------------------------ Phase 2 */
+  dex_exam: {
+    id: 'dex_exam', title: 'License to Train', giver: 'examiner',
+    desc: 'Examiner Orla will issue a MonsterDex License to anyone who passes her three-question examination.',
+    steps: [
+      { type: 'talk', target: 'examiner', count: 1, label: 'Speak with Examiner Orla' },
+      { type: 'exam', target: 'dex_exam', count: 1, label: 'Pass the MonsterDex examination' },
+    ],
+    rewards: { money: 400, items: { capture_orb: 5, small_tonic: 2 } },
+    requires: [],
+  },
+  route1_patrol: {
+    id: 'route1_patrol', title: 'First Patrol', giver: 'route1_scout',
+    desc: 'Scout Lys keeps Route 1 clear for new trainers and wants a hand with the wild Bitbeasts.',
+    steps: [
+      { type: 'talk', target: 'route1_scout', count: 1, label: 'Volunteer with Scout Lys' },
+      { type: 'defeat', target: 'any', count: 3, label: 'Defeat 3 wild Bitbeasts' },
+      { type: 'talk', target: 'route1_scout', count: 1, label: 'Report back to Scout Lys' },
+    ],
+    rewards: { money: 350, items: { capture_orb: 3, large_tonic: 1 } },
+    requires: [],
+  },
+  guardian_sil: {
+    id: 'guardian_sil', title: 'Guardian of the Meadow', giver: 'gatekeeper',
+    desc: 'Warden Sil has watched long enough. Beat her team to earn the Meadow Badge.',
+    steps: [
+      { type: 'defeat', target: 'gatekeeper', count: 1, label: 'Defeat Guardian Sil' },
+    ],
+    rewards: { money: 800, items: { meadow_badge: 1, bloom_stone: 1, large_tonic: 2 } },
+    requires: ['gatekeeper_favour'],
+  },
+  route2_tracks: {
+    id: 'route2_tracks', title: 'Tracks on Route 2', giver: 'route2_ranger',
+    desc: 'Ranger Tamsin found fresh tracks under the old trees and wants the path made safe.',
+    steps: [
+      { type: 'talk', target: 'route2_ranger', count: 1, label: 'Read Ranger Tamsin\'s report' },
+      { type: 'defeat', target: 'any', count: 3, label: 'Clear 3 wild Bitbeasts from Route 2' },
+      { type: 'talk', target: 'route2_ranger', count: 1, label: 'Report back to Ranger Tamsin' },
+    ],
+    rewards: { money: 500, items: { swift_ball: 2, large_tonic: 1 } },
+    requires: ['gatekeeper_favour'],
+  },
+  guardian_mystic: {
+    id: 'guardian_mystic', title: 'Guardian of the Mystic', giver: 'mystic_guardian',
+    desc: 'Guardian Ione guards the heart of Mystic Forest. Only a proven trainer may ask for the Mystic Badge.',
+    steps: [
+      { type: 'defeat', target: 'mystic_guardian', count: 1, label: 'Defeat Guardian Ione' },
+    ],
+    rewards: { money: 1200, items: { mystic_badge: 1, moon_shard: 1, large_tonic: 2 } },
+    requires: ['guardian_sil'],
   },
 };
 

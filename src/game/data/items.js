@@ -4,14 +4,14 @@
  * `icon` is a short glyph drawn by the pixel icon renderer.
  */
 export const ITEMS = {
-  capture_orb: { id: 'capture_orb', name: 'Capture Orb', kind: 'capture', ball: 1.0, price: 120, sell: 60, icon: 'orb', desc: 'Standard-issue capture tech. Reliable in any region.' },
-  swift_ball: { id: 'swift_ball', name: 'Swift Ball', kind: 'capture', ball: 1.35, price: 300, sell: 150, icon: 'orb2', desc: 'Fitted with a sprint rotor. Stronger against fast Bitbeasts.' },
-  focus_ball: { id: 'focus_ball', name: 'Focus Ball', kind: 'capture', ball: 1.5, price: 420, sell: 210, icon: 'orb3', desc: 'Calibrated for stubborn, high-defense targets.' },
-  harmony_ball: { id: 'harmony_ball', name: 'Harmony Ball', kind: 'capture', ball: 1.4, price: 500, sell: 250, icon: 'orb4', desc: 'Hums a bonding frequency. Works better on weakened, calm foes.' },
-  storm_ball: { id: 'storm_ball', name: 'Storm Ball', kind: 'capture', ball: 1.7, price: 760, sell: 380, icon: 'orb5', desc: 'Charged frame. Excellent against Electric and Wind Bitbeasts.' },
-  dream_ball: { id: 'dream_ball', name: 'Dream Ball', kind: 'capture', ball: 1.6, price: 900, sell: 450, icon: 'orb6', desc: 'Lulls a sleeping Bitbeast into a very deep capture.' },
-  void_ball: { id: 'void_ball', name: 'Void Ball', kind: 'capture', ball: 2.4, price: 1600, sell: 800, icon: 'orb7', desc: 'Folded-space capsule. Powerful, unstable, expensive.' },
-  infinity_ball: { id: 'infinity_ball', name: 'Infinity Ball', kind: 'capture', ball: 4.0, price: 0, sell: 0, icon: 'orb8', desc: 'Prototype tech from the Skyward Tower. Almost never misses.' },
+  capture_orb: { id: 'capture_orb', name: 'MonsterBall', kind: 'capture', tier: 1, ball: 1.0, price: 120, sell: 60, icon: 'orb', desc: 'The standard MonsterBall. Reliable against any BitBeast in any region.' },
+  swift_ball: { id: 'swift_ball', name: 'SuperBall', kind: 'capture', tier: 2, ball: 1.35, price: 300, sell: 150, icon: 'orb2', desc: 'A reinforced MonsterBall with a stronger lock ring. Catches more often.' },
+  dream_ball: { id: 'dream_ball', name: 'MoonBall', kind: 'capture', tier: 3, ball: 1.6, price: 900, sell: 450, icon: 'orb6', desc: 'Cut from moon-glass. It lulls a sleeping BitBeast into a very deep capture.' },
+  focus_ball: { id: 'focus_ball', name: 'FocusBall', kind: 'capture', ball: 1.5, price: 420, sell: 210, icon: 'orb3', desc: 'Calibrated for stubborn, high-defense targets.' },
+  harmony_ball: { id: 'harmony_ball', name: 'HarmonyBall', kind: 'capture', ball: 1.4, price: 500, sell: 250, icon: 'orb4', desc: 'Hums a bonding frequency. Works better on weakened, calm foes.' },
+  storm_ball: { id: 'storm_ball', name: 'StormBall', kind: 'capture', ball: 1.7, price: 760, sell: 380, icon: 'orb5', desc: 'Charged frame. Excellent against Electric and Wind Bitbeasts.' },
+  void_ball: { id: 'void_ball', name: 'VoidBall', kind: 'capture', ball: 2.4, price: 1600, sell: 800, icon: 'orb7', desc: 'Folded-space capsule. Powerful, unstable, expensive.' },
+  infinity_ball: { id: 'infinity_ball', name: 'InfinityBall', kind: 'capture', ball: 4.0, price: 0, sell: 0, icon: 'orb8', desc: 'Prototype tech from the Skyward Tower. Almost never misses.' },
 
   small_tonic: { id: 'small_tonic', name: 'Small Tonic', kind: 'heal', heal: 30, price: 80, sell: 40, icon: 'potion', desc: 'Restores 30 HP to one Bitbeast.' },
   large_tonic: { id: 'large_tonic', name: 'Large Tonic', kind: 'heal', heal: 90, price: 260, sell: 130, icon: 'potion2', desc: 'Restores 90 HP to one Bitbeast.' },
@@ -38,8 +38,10 @@ export const ITEMS = {
   core_stone: { id: 'core_stone', name: 'Core Stone', kind: 'evolve', for: ['Metal', 'Earth'], price: 2000, sell: 1000, icon: 'stone_metal', desc: 'A dense catalyst for Metal and Earth Bitbeasts.' },
   astral_stone: { id: 'astral_stone', name: 'Astral Stone', kind: 'evolve', for: ['Cosmic', 'Psychic', 'Dragon'], price: 3200, sell: 1600, icon: 'stone_cosmic', desc: 'A stellar catalyst for Cosmic, Psychic and Dragon Bitbeasts.' },
 
-  dex_license: { id: 'dex_license', name: 'MonsterDex License', kind: 'key', price: 0, sell: 0, icon: 'dex', desc: 'Certified by Celestia City. Records every Bitbeast you meet.' },
-  verdant_pass: { id: 'verdant_pass', name: 'Verdant Pass', kind: 'key', price: 0, sell: 0, icon: 'key', desc: 'Opens the gate from Verdantia to Mystic Forest.' },
+  dex_license: { id: 'dex_license', name: 'BitDex License', kind: 'key', price: 0, sell: 0, icon: 'dex', desc: 'Certified in Bitville. Records every BitBeast you meet.' },
+  verdant_pass: { id: 'verdant_pass', name: 'Verdant Pass', kind: 'key', price: 0, sell: 0, icon: 'key', desc: 'Opens the gate from Verdantia to Route 2.' },
+  meadow_badge: { id: 'meadow_badge', name: 'Meadow Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Guardian Sil of Verdantia recognised your team.' },
+  mystic_badge: { id: 'mystic_badge', name: 'Mystic Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Guardian Ione of the Mystic Forest recognised your team.' },
   frost_lantern: { id: 'frost_lantern', name: 'Frost Lantern', kind: 'key', price: 0, sell: 0, icon: 'lantern', desc: 'A cold blue lamp. Lights the path to Frostpeak Range.' },
   ember_badge: { id: 'ember_badge', name: 'Ember Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Proof of victory at the Ember Volcano trial.' },
   harbor_seal: { id: 'harbor_seal', name: 'Harbor Seal', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Techno Harbor clearance for the swamp ferry.' },
