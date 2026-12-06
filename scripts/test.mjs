@@ -10,6 +10,7 @@ import { ABILITIES } from '../src/game/data/abilities.js';
 import { ITEMS, getItem } from '../src/game/data/items.js';
 import { QUESTS } from '../src/game/data/quests.js';
 import { REGIONS } from '../src/game/data/regions.js';
+import { CHAPTERS, chapterProgress } from '../src/game/data/chapters.js';
 import {
   SKIN_TONES, HAIR_STYLES, HAIR_COLORS, SHIRTS, PANTS, CAPS, CAP_COLORS, SHOES,
   NAME_MAX, defaultAppearance, normalizeAppearance, appearancePalette, appearanceKey,
@@ -22,7 +23,7 @@ import { captureChance } from '../src/game/systems/capture.js';
 import { createRng } from '../src/game/systems/rng.js';
 import { generateMap, isSolid, MAP_W, MAP_H } from '../src/game/systems/mapgen.js';
 import { Battle, createUnit } from '../src/game/systems/battle.js';
-import { newGame, addItem, removeItem, itemCount, spendMoney, addMoney, advanceQuests, startQuest, pendingEvolution, evolveOwned, createOwned, toBattleUnit, fromBattleUnit, healParty, trainerTitle } from '../src/game/state/gameState.js';
+import { newGame, addItem, removeItem, itemCount, spendMoney, addMoney, advanceQuests, startQuest, pendingEvolution, evolveOwned, createOwned, toBattleUnit, fromBattleUnit, healParty, trainerTitle, questMarkerFor } from '../src/game/state/gameState.js';
 
 let passed = 0;
 const failures = [];
@@ -461,7 +462,7 @@ test('Bitville is a safe town with doors to every interior', () => {
   assert(bitville.name === 'Bitville', 'the starting town is Bitville');
   assert(bitville.safe === true, 'Bitville must be safe');
   const targets = bitville.exits.map((exit) => exit.to);
-  for (const id of ['home', 'hospital', 'mart', 'lab', 'verdantia']) {
+  for (const id of ['home', 'hospital', 'mart', 'lab', 'exam', 'route1']) {
     assert(targets.includes(id), `Bitville needs a door to ${id}`);
   }
   assert(targets.includes('room') === false, 'the bedroom is reached through the house, not the street');
@@ -547,6 +548,85 @@ test('MonsterBall tiers exist and are ordered by strength', () => {
   }
   assert(getItem('capture_orb').ball < getItem('swift_ball').ball, 'SuperBall must beat MonsterBall');
   assert(getItem('swift_ball').ball < getItem('dream_ball').ball, 'MoonBall must beat SuperBall');
+});
+
+/* ---------------------------------------------------------------- Phase 2 */
+test('Phase 2 has three chapters that follow the license, meadow and mystic route', () => {
+  assert(CHAPTERS.length === 3, `expected 3 chapters, got ${CHAPTERS.length}`);
+  const state = newGame({ trainerName: 'Tester', starterId: 'MB001' });
+  let progress = chapterProgress(state);
+  assert(progress[0].id === 'license' && !progress[0].completed, 'chapter 1 starts incomplete');
+  assert(!progress[1].completed && !progress[2].completed, 'later chapters start incomplete');
+  state.flags.dex_license = true;
+  assert(chapterProgress(state)[0].completed, 'passing the exam must complete chapter 1');
+  state.flags.visited_route1 = true;
+  state.quests.gatekeeper_favour = { completed: true, progress: [3, 1], started: 1 };
+  state.inventory.meadow_badge = 1;
+  assert(chapterProgress(state)[1].completed, 'the Meadow Badge must complete chapter 2');
+  state.flags.visited_route2 = true;
+  state.flags.visited_mystic = true;
+  state.inventory.mystic_badge = 1;
+  assert(chapterProgress(state).every((chapter) => chapter.completed), 'all objectives must finish the story');
+});
+
+test('Route 1 and Route 2 connect Bitville, Verdantia and Mystic Forest', () => {
+  assert(REGIONS.city.exits.some((exit) => exit.to === 'route1'), 'Bitville needs a west door to Route 1');
+  const route1Door = REGIONS.city.exits.find((exit) => exit.to === 'route1');
+  assert(route1Door.requires?.item === 'dex_license', 'Route 1 must require the MonsterDex License');
+  assert(REGIONS.route1.exits.some((exit) => exit.to === 'city'), 'Route 1 must lead back to Bitville');
+  assert(REGIONS.route1.exits.some((exit) => exit.to === 'verdantia'), 'Route 1 must lead to Verdantia');
+  const route2Door = REGIONS.verdantia.exits.find((exit) => exit.to === 'route2');
+  assert(route2Door && route2Door.requires?.item === 'verdant_pass', 'Route 2 must stay behind the Verdant Pass');
+  assert(REGIONS.route2.exits.some((exit) => exit.to === 'verdantia'), 'Route 2 must lead back to Verdantia');
+  assert(REGIONS.route2.exits.some((exit) => exit.to === 'mystic'), 'Route 2 must reach Mystic Forest');
+  assert(REGIONS.mystic.exits.some((exit) => exit.to === 'route2'), 'Mystic Forest must lead back to Route 2');
+});
+
+test('the licensing office runs the exam before issuing the license', () => {
+  assert(REGIONS.exam.interior === true, 'the Licensing Office must be an interior');
+  const examiner = REGIONS.exam.npcs.find((npc) => npc.exam);
+  assert(examiner && examiner.quest === 'dex_exam', 'Examiner Orla must run the license exam');
+  assert(QUESTS.dex_exam.steps.some((step) => step.type === 'exam'), 'the quest must track the exam');
+  const state = newGame({ trainerName: 'Tester', starterId: 'MB004' });
+  assert(!('dex_license' in state.inventory), 'the license must be earned, not handed out at the start');
+});
+
+test('both Phase 2 guardians award their badges', () => {
+  const sil = REGIONS.verdantia.npcs.find((npc) => npc.guardian?.quest === 'guardian_sil');
+  const ione = REGIONS.mystic.npcs.find((npc) => npc.guardian?.quest === 'guardian_mystic');
+  assert(sil && ione, 'both guardians must be placed in the world');
+  assert(QUESTS.guardian_sil.rewards.items.meadow_badge === 1, 'Sil must award the Meadow Badge');
+  assert(QUESTS.guardian_mystic.rewards.items.mystic_badge === 1, 'Ione must award the Mystic Badge');
+  assert(getItem('meadow_badge') && getItem('mystic_badge'), 'both badges must exist as key items');
+});
+
+test('quest markers appear only where there is quest business', () => {
+  const state = newGame({ trainerName: 'Tester', starterId: 'MB007' });
+  const examiner = REGIONS.exam.npcs.find((npc) => npc.exam);
+  assert(questMarkerFor(state, examiner) === '!', 'the exam must be marked');
+  state.flags.dex_license = true;
+  assert(questMarkerFor(state, examiner) === '', 'the license must clear the exam marker');
+  const sil = REGIONS.verdantia.npcs.find((npc) => npc.id === 'gatekeeper');
+  assert(questMarkerFor(state, sil) === '', 'Sil has no business for an unproven trainer');
+  state.quests.gatekeeper_favour = { completed: true, progress: [3, 1], started: 1 };
+  assert(questMarkerFor(state, sil) === '!', 'the guardian battle must be marked once unlocked');
+  state.quests.guardian_sil = { completed: true, progress: [1], started: 1 };
+  assert(questMarkerFor(state, sil) === '', 'the finished guardian must lose the marker');
+});
+
+test('a guardian victory completes the quest and pays the badge once', () => {
+  const state = newGame({ trainerName: 'Tester', starterId: 'MB007' });
+  state.quests.gatekeeper_favour = { completed: true, progress: [3, 1], started: 1 };
+  assert(startQuest(state, 'guardian_sil') === true, 'the Meadow guardian quest must unlock');
+  advanceQuests(state, { type: 'defeat', target: 'gatekeeper' });
+  assert(state.quests.guardian_sil.completed, 'beating Sil must complete the guardian quest');
+  assert(itemCount(state, 'meadow_badge') === 1, 'beating Sil must award exactly one Meadow Badge');
+  const money = state.money;
+  advanceQuests(state, { type: 'defeat', target: 'gatekeeper' });
+  assert(itemCount(state, 'meadow_badge') === 1 && state.money === money, 'guardian rewards must not pay twice');
+  assert(startQuest(state, 'guardian_mystic') === true, 'the Mystic guardian quest must unlock after Sil');
+  advanceQuests(state, { type: 'defeat', target: 'mystic_guardian' });
+  assert(itemCount(state, 'mystic_badge') === 1, 'beating Ione must award the Mystic Badge');
 });
 
 /* -------------------------------------------------------------------- end */

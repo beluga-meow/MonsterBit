@@ -9,6 +9,7 @@ import { getMove } from '../game/data/moves.js';
 import { getItem } from '../game/data/items.js';
 import { getAbility } from '../game/data/abilities.js';
 import { QUESTS, ACHIEVEMENT_LIST } from '../game/data/quests.js';
+import { chapterProgress } from '../game/data/chapters.js';
 import { REGION_LIST, getRegion } from '../game/data/regions.js';
 import { STAT_KEYS, STAT_NAMES, computeStats, expForLevel, expToNextLevel } from '../game/systems/stats.js';
 import { creatureDataUrl } from '../game/render/sprites.js';
@@ -242,7 +243,7 @@ export function openParty(state, ctx = {}) {
       }).join('')}</div>` : ''}
       <p class="panel-sub" style="margin-top:14px">A full party holds ${PARTY_LIMIT}. Extra captures go to storage. Evolve at the level shown in the BitDex.</p>`;
 
-    showPanel(`YOUR PARTY · ${state.party.length}/${PARTY_LIMIT}`, html, [
+    showPanel(`PARTY · BITBEASTS · ${state.party.length}/${PARTY_LIMIT}`, html, [
       { label: 'HEAL PARTY', onClick: () => { healParty(state); ctx.toast?.('Your party was healed.'); ctx.save?.(); render(); } },
       { label: 'CLOSE', className: 'primary', onClick: closePanel },
     ]);
@@ -459,6 +460,100 @@ export function openShop(state, npc, ctx = {}) {
   render();
 }
 
+/* ------------------------------------------------------- license exam */
+
+const LICENSE_QUESTIONS = [
+  {
+    prompt: 'A wild BitBeast is healthy and full of energy. What improves your capture chance?',
+    options: ['Weaken it in battle first', 'Throw a MonsterBall immediately', 'Faint it, then throw a MonsterBall'],
+    answer: 0,
+  },
+  {
+    prompt: 'Which element is super effective against a Grass BitBeast?',
+    options: ['Water', 'Fire', 'Earth'],
+    answer: 1,
+  },
+  {
+    prompt: 'What should every trainer do before challenging a Guardian?',
+    options: ['Release their whole party', 'Sell all their orbs', 'Heal and stock up in town'],
+    answer: 2,
+  },
+];
+
+/** The Bitville licensing examination: three questions, two must be correct. */
+export function openLicenseExam(state, ctx = {}) {
+  if (state.flags.dex_license) {
+    showPanel('MONSTERDEX LICENSE', `
+      <p class="panel-sub">Your license is already on file.</p>
+      <div class="quest-card"><h4>✔ ${state.trainerName} · LICENSED TRAINER</h4>
+      <p>Route 1 is open west of Bitville. The BitDex records every BitBeast you meet.</p></div>`,
+    [{ label: 'CLOSE', className: 'primary', onClick: closePanel }]);
+    return;
+  }
+
+  const answers = LICENSE_QUESTIONS.map(() => -1);
+  let notice = '';
+
+  function submit() {
+    if (answers.some((answer) => answer < 0)) {
+      audio.sfx('cancel');
+      notice = 'Answer all three questions before submitting.';
+      render();
+      return;
+    }
+    const correct = answers.filter((answer, index) => answer === LICENSE_QUESTIONS[index].answer).length;
+    if (correct < 2) {
+      audio.sfx('cancel');
+      answers.fill(-1);
+      notice = `FAILED · ${correct}/3 correct. Examiner Orla slides the paper back. Try again.`;
+      render();
+      return;
+    }
+    state.flags.dex_license = true;
+    if (!state.inventory.dex_license) addItem(state, 'dex_license', 1);
+    ctx.advanceQuest?.({ type: 'exam', target: 'dex_exam' });
+    audio.sfx('victory');
+    ctx.save?.();
+    ctx.refreshHud?.();
+    showPanel('LICENSE ISSUED', `
+      <p class="panel-sub">PASSED · ${correct}/3 correct.</p>
+      <div class="quest-card">
+        <h4>MONSTERDEX LICENSE ISSUED</h4>
+        <p>Examiner Orla stamps the card and hands you a fresh case of MonsterBalls.</p>
+        <div class="quest-step done"><span>✔ ${state.trainerName} · Licensed Rookie Trainer</span></div>
+        <div class="quest-step done"><span>✔ Route 1 is open west of Bitville</span></div>
+      </div>`, [{ label: 'CLOSE', className: 'primary', onClick: closePanel }]);
+  }
+
+  function render() {
+    const html = `
+      <p class="panel-sub">Bitville Licensing Office · pass with at least 2 of 3 correct answers.</p>
+      ${LICENSE_QUESTIONS.map((question, index) => `
+        <div class="quest-card">
+          <h4>QUESTION ${index + 1} · ${question.prompt}</h4>
+          <div class="exam-options">
+            ${question.options.map((option, optionIndex) => `
+              <button class="mini-button" data-exam-q="${index}" data-exam-a="${optionIndex}"
+                style="${answers[index] === optionIndex ? 'border-color:var(--gold);color:var(--gold)' : ''}">${option}</button>`).join('')}
+          </div>
+        </div>`).join('')}
+      ${notice ? `<p class="empty-note" style="color:var(--gold)">${notice}</p>` : ''}`;
+
+    showPanel('MONSTERDEX LICENSE EXAM', html, [
+      { label: 'SUBMIT ANSWERS', className: 'primary', onClick: submit },
+      { label: 'LEAVE', onClick: closePanel },
+    ]);
+    bodyEl.querySelectorAll('[data-exam-q]').forEach((button) => button.addEventListener('click', () => {
+      audio.sfx('blip');
+      answers[Number(button.dataset.examQ)] = Number(button.dataset.examA);
+      notice = '';
+      render();
+    }));
+  }
+
+  render();
+}
+
 /* ---------------------------------------------------------------- quests */
 
 export function openQuests(state, ctx = {}) {
@@ -477,8 +572,22 @@ export function openQuests(state, ctx = {}) {
     return `₡${quest.rewards?.money || 0}${items.length ? ' · ' + items.join(' · ') : ''}`;
   };
 
+  const journey = chapterProgress(state);
+  const chapter = journey.find((entry) => !entry.completed) || journey[journey.length - 1];
+  const journeyHtml = `
+    <h4 style="font-size:11px;letter-spacing:.14em;color:var(--gold);margin:0 0 8px">JOURNEY · CHAPTER ${chapter.number} OF ${journey.length}</h4>
+    <div class="quest-card">
+      <h4>${chapter.title}</h4>
+      <p>${chapter.summary}</p>
+      ${chapter.objectives.map((objective) => `<div class="quest-step ${objective.done ? 'done' : ''}">
+        <span>${objective.done ? '✔' : '□'} ${objective.label}</span>
+      </div>`).join('')}
+      <div class="quest-rewards">CHAPTERS COMPLETE · ${journey.filter((entry) => entry.completed).length}/${journey.length}</div>
+    </div>`;
+
   const html = `
-    <h4 style="font-size:11px;letter-spacing:.14em;color:var(--gold);margin:0 0 8px">ACTIVE (${active.length})</h4>
+    ${journeyHtml}
+    <h4 style="font-size:11px;letter-spacing:.14em;color:var(--gold);margin:16px 0 8px">ACTIVE (${active.length})</h4>
     ${active.length ? active.map((q) => `<div class="quest-card">
       <h4>${q.title}</h4><p>${q.desc}</p>
       ${stepHtml(q, q.state.progress)}
@@ -505,7 +614,7 @@ export function openQuests(state, ctx = {}) {
 /* ------------------------------------------------------------- world map */
 
 export function openMap(state, ctx = {}) {
-  const order = ['city', 'verdantia', 'mystic', 'frostpeak', 'ember', 'techno', 'swamp', 'desert', 'crystal', 'ruins', 'tower'];
+  const order = ['city', 'exam', 'route1', 'verdantia', 'route2', 'mystic', 'frostpeak', 'ember', 'techno', 'swamp', 'desert', 'crystal', 'ruins', 'tower'];
   const html = `<p class="panel-sub">Regions unlock through quests, keys and exploration. Use the gates at the edges of each map.</p>
     <div class="map-grid">
       ${order.map((id) => {
@@ -617,7 +726,7 @@ export function openProfile(state, ctx = {}) {
           <div><span>Playtime</span><b>${hours}h ${minutes}m</b></div>
           <div><span>Best level</span><b>${maxLevelOf(state)}</b></div>
         </div>
-        <p class="dex-lore">Badges: ${['ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
+        <p class="dex-lore">Badges: ${['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
           .filter((id) => state.inventory[id]).map((id) => getItem(id)?.name || id).join(' · ') || 'None yet'}</p>
         <p class="dex-lore"><em>${state.flags.visited_tower ? 'You have climbed the Skyward Tower.' : state.flags.visited_ruins ? 'You have walked the Ancient Ruins.' : 'Your journey is still being written.'}</em></p>
       </div>

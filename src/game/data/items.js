@@ -39,7 +39,9 @@ export const ITEMS = {
   astral_stone: { id: 'astral_stone', name: 'Astral Stone', kind: 'evolve', for: ['Cosmic', 'Psychic', 'Dragon'], price: 3200, sell: 1600, icon: 'stone_cosmic', desc: 'A stellar catalyst for Cosmic, Psychic and Dragon Bitbeasts.' },
 
   dex_license: { id: 'dex_license', name: 'BitDex License', kind: 'key', price: 0, sell: 0, icon: 'dex', desc: 'Certified in Bitville. Records every BitBeast you meet.' },
-  verdant_pass: { id: 'verdant_pass', name: 'Verdant Pass', kind: 'key', price: 0, sell: 0, icon: 'key', desc: 'Opens the gate from Verdantia to Mystic Forest.' },
+  verdant_pass: { id: 'verdant_pass', name: 'Verdant Pass', kind: 'key', price: 0, sell: 0, icon: 'key', desc: 'Opens the gate from Verdantia to Route 2.' },
+  meadow_badge: { id: 'meadow_badge', name: 'Meadow Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Guardian Sil of Verdantia recognised your team.' },
+  mystic_badge: { id: 'mystic_badge', name: 'Mystic Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Guardian Ione of the Mystic Forest recognised your team.' },
   frost_lantern: { id: 'frost_lantern', name: 'Frost Lantern', kind: 'key', price: 0, sell: 0, icon: 'lantern', desc: 'A cold blue lamp. Lights the path to Frostpeak Range.' },
   ember_badge: { id: 'ember_badge', name: 'Ember Badge', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Proof of victory at the Ember Volcano trial.' },
   harbor_seal: { id: 'harbor_seal', name: 'Harbor Seal', kind: 'key', price: 0, sell: 0, icon: 'badge', desc: 'Techno Harbor clearance for the swamp ferry.' },

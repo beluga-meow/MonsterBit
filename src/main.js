@@ -13,13 +13,14 @@ import { audio } from './game/render/audio.js';
 import { startGame } from './game/engine.js';
 import {
   newGame, healParty, addItem, advanceQuests, pendingEvolution, evolveOwned,
-  refreshAchievements, itemCount, markSeen, trainerTitle, startQuest,
+  refreshAchievements, itemCount, markSeen, trainerTitle, startQuest, questStatus,
 } from './game/state/gameState.js';
 import { saveGame, loadActiveGame, listSaves, loadSettings, saveSettings } from './game/state/save.js';
 import { BattleUI } from './ui/battle.js';
 import {
   openDex, openParty, openBag, openQuests, openMap, openSettings, openAchievements,
   openProfile, openSaveMenu, openShop, showPanel, closePanel, isPanelOpen,
+  openLicenseExam,
 } from './ui/menus.js';
 import {
   SKIN_TONES, HAIR_STYLES, HAIR_COLORS, SHIRTS, PANTS, CAPS, CAP_COLORS, SHOES,
@@ -201,6 +202,10 @@ async function onBattleFinish(summary) {
 
 /* ----------------------------------------------------------------- world */
 
+function refreshWorldMarks() {
+  game?.scene.getScene('World')?.refreshQuestMarks?.();
+}
+
 function advance(event) {
   const completed = advanceQuests(state, event);
   for (const quest of completed) {
@@ -212,6 +217,7 @@ function advance(event) {
     save();
     refreshHud();
   }
+  refreshWorldMarks();
   return completed;
 }
 
@@ -267,6 +273,37 @@ const worldHandlers = {
 
 function interactNpc(npc) {
   audio.sfx('blip');
+  if (npc.exam) {
+    if (npc.quest) {
+      if (!state.quests[npc.quest]) startQuest(state, npc.quest);
+      advance({ type: 'talk', target: npc.id });
+    }
+    refreshWorldMarks();
+    if (state.flags.dex_license) {
+      say(npc.name, npc.afterLines || npc.lines || ['You are certified.']);
+      return;
+    }
+    say(npc.name, npc.lines || ['Ready for your exam?'], () => openLicenseExam(state, menuCtx));
+    return;
+  }
+  if (npc.guardian) {
+    const guardian = npc.guardian;
+    const status = questStatus(state, guardian.quest);
+    if (status === 'completed') {
+      say(npc.name, guardian.after || ['You already earned that badge.']);
+      return;
+    }
+    if (status !== 'locked') {
+      if (!state.quests[guardian.quest]) startQuest(state, guardian.quest);
+      advance({ type: 'talk', target: npc.id });
+      refreshWorldMarks();
+      say(npc.name, guardian.lines || npc.lines || ['Show me what you have learned.'], () => {
+        startTrainerBattle(guardian.name || npc.name, guardian.team, guardian.reward || 0, npc.id);
+      });
+      return;
+    }
+    // The guardian is still sealed behind their trial: fall through.
+  }
   if (npc.shop) {
     say(npc.name, npc.lines || ['Take a look.']);
     dialogue.onDone = () => openShop(state, npc, menuCtx);
@@ -299,9 +336,10 @@ function interactNpc(npc) {
   if (npc.role === 'npc' || npc.role === undefined) {
     if (npc.heal) healParty(state);
     if (npc.quest) {
-      advance({ type: 'talk', target: npc.id });
       const questId = npc.quest;
       if (!state.quests[questId]) startQuest(state, questId);
+      advance({ type: 'talk', target: npc.id });
+      refreshWorldMarks();
     }
     if (npc.gives && !state.flags[`gift:${npc.id}`]) {
       state.flags[`gift:${npc.id}`] = true;
@@ -339,7 +377,7 @@ function openMainMenu() {
   audio.sfx('select');
   const html = `
     <div class="party-list">
-      ${[['profile', 'TRAINER PROFILE'], ['party', 'PARTY'], ['bag', 'BAG'], ['dex', 'BITDEX'], ['quests', 'QUEST JOURNAL'], ['map', 'WORLD MAP'], ['achievements', 'ACHIEVEMENTS'], ['options', 'OPTIONS'], ['save', 'SAVE / LOAD']]
+      ${[['profile', 'TRAINER PROFILE'], ['party', 'PARTY · BITBEASTS'], ['bag', 'BAG'], ['dex', 'BITDEX'], ['quests', 'QUEST JOURNAL'], ['map', 'WORLD MAP'], ['achievements', 'ACHIEVEMENTS'], ['options', 'OPTIONS'], ['save', 'SAVE / LOAD']]
         .map(([id, label]) => `<button class="menu-button" data-menu="${id}" style="text-align:left">${label}</button>`).join('')}
     </div>`;
   showPanel('MENU', html, [{ label: 'RETURN TO WORLD', className: 'primary', onClick: closePanel }]);

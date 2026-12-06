@@ -60,7 +60,6 @@ export function newGame({ trainerName = 'Rookie', starterId = 'MB001', appearanc
     inventory: {
       capture_orb: 8,
       small_tonic: 4,
-      dex_license: 1,
     },
     dex: { seen: { [starterId]: 1 }, caught: { [starterId]: 1 } },
     flags: {},
@@ -283,6 +282,22 @@ export function questStatus(state, questId) {
   return p.completed ? 'completed' : 'active';
 }
 
+/**
+ * The floating marker an NPC should show: "!" for an offer or a guardian
+ * waiting to be challenged, and nothing once there is no business left.
+ */
+export function questMarkerFor(state, npc) {
+  if (!state || !npc) return '';
+  if (npc.exam) return state.flags?.dex_license ? '' : '!';
+  if (npc.guardian) {
+    const status = questStatus(state, npc.guardian.quest);
+    if (status === 'available' || status === 'active') return '!';
+    if (status === 'completed') return '';
+  }
+  if (npc.quest) return questStatus(state, npc.quest) === 'available' ? '!' : '';
+  return '';
+}
+
 /* ------------------------------------------------------------ achievements */
 
 export function grantAchievement(state, id) {
@@ -316,7 +331,7 @@ export function totalLevels(state) {
 }
 
 export function trainerTitle(state) {
-  const badges = ['ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
+  const badges = ['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
     .filter((id) => state.inventory[id]).length;
   if (badges >= 4) return 'Elite Trainer';
   if (badges >= 2) return 'Field Trainer';

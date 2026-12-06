@@ -21,11 +21,12 @@ export const REGIONS = {
     levels: [2, 4], music: 'town', safe: true, spawn: W,
     encounters: [],
     exits: [
-      { x: W.x, y: W.y, to: 'verdantia', spawn: { x: 29, y: 11 }, label: 'Verdantia Meadows' },
+      { x: W.x, y: W.y, to: 'route1', spawn: { x: 29, y: 11 }, label: 'Route 1', requires: { item: 'dex_license' } },
       { x: 6, y: 11, to: 'home', spawn: { x: 4, y: 12 }, label: "Rookie's House" },
       { x: 10, y: 11, to: 'hospital', spawn: { x: 4, y: 12 }, label: 'BitCare Hospital' },
       { x: 14, y: 11, to: 'mart', spawn: { x: 4, y: 12 }, label: 'MonsterMart' },
       { x: 18, y: 11, to: 'lab', spawn: { x: 4, y: 12 }, label: 'Pixel Lab' },
+      { x: 22, y: 11, to: 'exam', spawn: { x: 4, y: 12 }, label: 'Licensing Office' },
     ],
     npcs: [
       npc('professor', 'Professor Pixel', 8, 12, 'professor', [
@@ -146,6 +147,90 @@ export const REGIONS = {
     chests: [{ id: 'lab_chest', x: 28, y: 6, item: 'swift_ball', qty: 2 }],
   },
 
+  exam: {
+    id: 'exam', name: 'Licensing Office', subtitle: 'Where Rookie Trainers become certified', biome: 'interior',
+    interior: true, levels: [1, 1], music: 'town', safe: true, spawn: { x: 4, y: 12 },
+    encounters: [],
+    exits: [{ x: 2, y: 11, to: 'city', spawn: { x: 22, y: 12 }, label: 'Bitville' }],
+    npcs: [
+      npc('examiner', 'Examiner Orla', 16, 12, 'professor', [
+        'A MonsterDex License is not a trophy. It is a promise that you record what you meet and release what you cannot care for.',
+        'Three questions. Two correct answers. Then the license is yours.',
+      ], { exam: true, quest: 'dex_exam', afterLines: [
+        'License renewed and in good standing. Route 1 is west of Bitville.',
+        'Your BitDex records every BitBeast you meet. Use it well.',
+      ] }),
+      npc('exam_clerk', 'Clerk Ada', 24, 12, 'villager', [
+        'Every licensed trainer in Lunara sat that exam. Most of them passed on the second try.',
+        'The ones who did not are still standing outside arguing with the questions.',
+      ]),
+    ],
+    chests: [{ id: 'exam_chest', x: 28, y: 6, item: 'small_tonic', qty: 2 }],
+  },
+
+  /* ---------------------------------------------------- Route 1 / Route 2 */
+  route1: {
+    id: 'route1', name: 'Route 1', subtitle: 'The first step out of Bitville', biome: 'meadow',
+    levels: [3, 7], music: 'field', spawn: { x: 4, y: 11 },
+    encounters: [
+      { species: 'MB001', weight: 24, min: 3, max: 6 },
+      { species: 'MB004', weight: 24, min: 3, max: 6 },
+      { species: 'MB007', weight: 20, min: 3, max: 6 },
+      { species: 'MB010', weight: 18, min: 4, max: 7 },
+      { species: 'MB014', weight: 14, min: 5, max: 7 },
+    ],
+    exits: [
+      { x: W.x, y: W.y, to: 'city', spawn: { x: 2, y: 11 }, label: 'Bitville' },
+      { x: E.x, y: E.y, to: 'verdantia', spawn: { x: 4, y: 11 }, label: 'Verdantia Meadows' },
+    ],
+    npcs: [
+      npc('route1_scout', 'Scout Lys', 10, 10, 'villager', [
+        'Route 1 is the first real road out of Bitville. It is also where every new trainer learns that tall grass bites back.',
+        'Clear out three wild Bitbeasts and I will mark the route safe on the board.',
+      ], { quest: 'route1_patrol' }),
+      trainer('route1_trainer', 'Hiker Bram', 21, 13, [
+        'You walked all the way from Bitville? Then you have earned a warm-up battle.',
+        'Hah! Good. Keep that team fed and you will reach Verdantia before sundown.',
+      ], [{ species: 'MB010', level: 5 }, { species: 'MB012', level: 6 }], 220, 'villager'),
+      npc('route1_sign', 'Route Marker', 17, 13, 'sign', [
+        'EAST: Verdantia Meadows. Guardians do not take walk-ins.',
+        'WEST: Bitville. Licensing Office on the main street.',
+      ]),
+    ],
+    chests: [{ id: 'route1_chest', x: 27, y: 5, item: 'capture_orb', qty: 3 }],
+  },
+
+  route2: {
+    id: 'route2', name: 'Route 2', subtitle: 'The path beneath the old trees', biome: 'forest',
+    levels: [7, 12], music: 'field', spawn: { x: 4, y: 11 },
+    encounters: [
+      { species: 'MB016', weight: 26, min: 8, max: 11 },
+      { species: 'MB018', weight: 26, min: 8, max: 12 },
+      { species: 'MB020', weight: 22, min: 8, max: 11 },
+      { species: 'MB014', weight: 14, min: 7, max: 10 },
+      { species: 'MB022', weight: 12, min: 10, max: 12 },
+    ],
+    exits: [
+      { x: W.x, y: W.y, to: 'verdantia', spawn: { x: 29, y: 11 }, label: 'Verdantia Meadows' },
+      { x: E.x, y: E.y, to: 'mystic', spawn: { x: 3, y: 11 }, label: 'Mystic Forest' },
+    ],
+    npcs: [
+      npc('route2_ranger', 'Ranger Tamsin', 12, 10, 'engineer', [
+        'Something bigger than a Sporeling walked through here last night. The tracks go straight toward Mystic Forest.',
+        'Clear three wild Bitbeasts off the path and I will log the route as passable.',
+      ], { quest: 'route2_tracks' }),
+      trainer('route2_trainer', 'Trapper Jun', 24, 13, [
+        'The old trees keep the road narrow. That means every trainer who passes has to say hello to me.',
+        'You said hello properly. Take the story with you.',
+      ], [{ species: 'MB018', level: 9 }, { species: 'MB020', level: 10 }], 450, 'trainer'),
+      npc('route2_sign', 'Mossy Marker', 17, 13, 'sign', [
+        'EAST: Mystic Forest. The Guardian does not accept appointments.',
+        'WEST: Verdantia Meadows. Warden Sil holds the gate.',
+      ]),
+    ],
+    chests: [{ id: 'route2_chest', x: 27, y: 6, item: 'large_tonic', qty: 1 }],
+  },
+
   verdantia: {
     id: 'verdantia', name: 'Verdantia Meadows', subtitle: 'Where every journey starts', biome: 'meadow',
     levels: [2, 6], music: 'field', spawn: { x: 4, y: 11 },
@@ -158,15 +243,28 @@ export const REGIONS = {
       { species: 'MB014', weight: 6, min: 4, max: 6 },
     ],
     exits: [
-      { x: W.x, y: W.y, to: 'city', spawn: { x: 2, y: 11 }, label: 'Bitville' },
-      { x: E.x, y: E.y, to: 'mystic', spawn: { x: 3, y: 11 }, label: 'Mystic Forest', requires: { item: 'verdant_pass' } },
+      { x: W.x, y: W.y, to: 'route1', spawn: { x: 29, y: 11 }, label: 'Route 1' },
+      { x: E.x, y: E.y, to: 'route2', spawn: { x: 3, y: 11 }, label: 'Route 2', requires: { item: 'verdant_pass' } },
       { x: N.x, y: N.y, to: 'ember', spawn: { x: 17, y: 19 }, label: 'Ember Volcano' },
     ],
     npcs: [
       npc('gatekeeper', 'Warden Sil', 27, 10, 'warden', [
         'The Mystic gate stays shut while the meadow is restless.',
         'Clear out a few wild Bitbeasts and I will open it for you.',
-      ], { quest: 'gatekeeper_favour' }),
+      ], {
+        quest: 'gatekeeper_favour',
+        guardian: {
+          quest: 'guardian_sil',
+          name: 'Guardian Sil',
+          team: [{ species: 'MB002', level: 9 }, { species: 'MB010', level: 9 }],
+          reward: 800,
+          lines: [
+            'You cleared the meadow. That was the first test. This is the second.',
+            'My team has guarded this gate for six years. Show me you can make it move.',
+          ],
+          after: ['The Meadow Badge is yours. Route 2 is east, and the gate is already open.'],
+        },
+      }),
       trainer('meadow_trainer', 'Youngster Pip', 11, 13, [
         'My Pebbun and I practise here every morning!',
         'You are pretty good. Take some of my allowance — I insist.',
@@ -200,10 +298,30 @@ export const REGIONS = {
       { species: 'MB014', weight: 10, min: 6, max: 9 },
     ],
     exits: [
-      { x: W.x, y: W.y, to: 'verdantia', spawn: { x: 29, y: 11 }, label: 'Verdantia Meadows' },
+      { x: W.x, y: W.y, to: 'route2', spawn: { x: 29, y: 11 }, label: 'Route 2' },
       { x: N.x, y: N.y, to: 'frostpeak', spawn: { x: 17, y: 19 }, label: 'Frostpeak Range' },
     ],
     npcs: [
+      npc('mystic_guardian', 'Guardian Ione', 25, 10, 'warden', [
+        'The forest does not hand out badges. It grows them, slowly, out of everyone who walks this far.',
+        'Defeat me and the Mystic Badge is yours. The trees will be watching.',
+      ], {
+        guardian: {
+          quest: 'guardian_mystic',
+          name: 'Guardian Ione',
+          team: [{ species: 'MB018', level: 12 }, { species: 'MB023', level: 13 }],
+          reward: 1200,
+          lines: [
+            'You carry the Meadow Badge. Sil does not give those to just anyone.',
+            'Then let the forest see what the meadow sent it.',
+          ],
+          after: ['The Mystic Badge is yours. Go north when you are ready for the mountain.'],
+        },
+        lines: [
+          'The Mystic Badge belongs to trainers who have earned the Meadow Badge first.',
+          'Go back to Verdantia and speak with Guardian Sil. The forest can wait.',
+        ],
+      }),
       npc('mystic_monk', 'Monk Iven', 9, 10, 'monk', [
         'The moss-chapel was grown from a single Sporelord, three hundred years ago.',
         'It still remembers being a seed. Sometimes it dreams the whole forest awake.',
