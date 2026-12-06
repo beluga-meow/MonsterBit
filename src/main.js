@@ -190,6 +190,10 @@ async function onBattleFinish(summary) {
     scene?.travelTo('city');
   }
   if (summary?.quest === 'intro_pixie') finishIntro();
+  for (const quest of summary?.questsCompleted || []) {
+    toast(`Quest complete: ${quest.title}`);
+    audio.sfx('victory');
+  }
   await checkEvolutions();
   const gained = refreshAchievements(state);
   for (const achievement of gained) toast(`Achievement: ${achievement.name}`);
@@ -198,6 +202,7 @@ async function onBattleFinish(summary) {
   }
   save();
   refreshHud();
+  refreshWorldMarks();
 }
 
 /* ----------------------------------------------------------------- world */
@@ -345,7 +350,6 @@ function interactNpc(npc) {
       state.flags[`gift:${npc.id}`] = true;
       for (const [itemId, qty] of Object.entries(npc.gives)) addItem(state, itemId, qty);
     }
-    advance({ type: 'talk', target: npc.id });
     if (npc.heal) save();
     say(npc.name, npc.lines || ['…']);
     return;

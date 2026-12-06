@@ -292,7 +292,6 @@ export function questMarkerFor(state, npc) {
   if (npc.guardian) {
     const status = questStatus(state, npc.guardian.quest);
     if (status === 'available' || status === 'active') return '!';
-    if (status === 'completed') return '';
   }
   if (npc.quest) return questStatus(state, npc.quest) === 'available' ? '!' : '';
   return '';
@@ -330,9 +329,11 @@ export function totalLevels(state) {
   return state.party.reduce((sum, p) => sum + p.level, 0);
 }
 
+/** Every badge and seal the profile and trainer title count. */
+export const BADGE_IDS = ['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest'];
+
 export function trainerTitle(state) {
-  const badges = ['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
-    .filter((id) => state.inventory[id]).length;
+  const badges = BADGE_IDS.filter((id) => state.inventory[id]).length;
   if (badges >= 4) return 'Elite Trainer';
   if (badges >= 2) return 'Field Trainer';
   if (state.stats.captures >= 10) return 'Collector';

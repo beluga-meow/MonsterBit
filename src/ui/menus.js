@@ -17,7 +17,7 @@ import { itemIcon } from '../game/render/icons.js';
 import {
   addItem, removeItem, addMoney, spendMoney, caughtCount, seenCount,
   healParty, swapParty, moveToBox, moveFromBox, questStatus, startQuest, activeQuests,
-  completedQuests, rosterCount, pendingEvolution, trainerTitle, trainerLevel, maxLevelOf, PARTY_LIMIT,
+  completedQuests, rosterCount, pendingEvolution, trainerTitle, trainerLevel, maxLevelOf, PARTY_LIMIT, BADGE_IDS,
 } from '../game/state/gameState.js';
 import { listSaves, loadGame, deleteSave, exportSave, importSave } from '../game/state/save.js';
 import { audio } from '../game/render/audio.js';
@@ -726,7 +726,7 @@ export function openProfile(state, ctx = {}) {
           <div><span>Playtime</span><b>${hours}h ${minutes}m</b></div>
           <div><span>Best level</span><b>${maxLevelOf(state)}</b></div>
         </div>
-        <p class="dex-lore">Badges: ${['meadow_badge', 'mystic_badge', 'ember_badge', 'harbor_seal', 'swamp_charm', 'desert_compass', 'tower_crest']
+        <p class="dex-lore">Badges: ${BADGE_IDS
           .filter((id) => state.inventory[id]).map((id) => getItem(id)?.name || id).join(' · ') || 'None yet'}</p>
         <p class="dex-lore"><em>${state.flags.visited_tower ? 'You have climbed the Skyward Tower.' : state.flags.visited_ruins ? 'You have walked the Ancient Ruins.' : 'Your journey is still being written.'}</em></p>
       </div>

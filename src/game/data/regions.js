@@ -271,7 +271,7 @@ export const REGIONS = {
       ], [{ species: 'MB010', level: 5 }, { species: 'MB012', level: 6 }], 250, 'villager'),
       npc('meadow_sign', 'Trail Marker', 17, 13, 'sign', [
         'NORTH: Ember Volcano. Bring water. Bring more water.',
-        'EAST: Mystic Forest (gate controlled by Warden Sil).',
+        'EAST: Route 2, then Mystic Forest. Warden Sil holds the gate.',
         'WEST: Bitville.',
       ]),
       npc('meadow_herbalist', 'Herbalist Sef', 7, 9, 'villager', [
